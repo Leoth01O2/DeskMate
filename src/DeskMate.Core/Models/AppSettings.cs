@@ -87,6 +87,14 @@ public sealed class AppSettings
     [JsonPropertyName("allowIdleActions")]
     public bool AllowIdleActions { get; set; } = true;
 
+    /// <summary>Allows the pet to climb along the left and right edges of the screen.</summary>
+    [JsonPropertyName("allowWallClimb")]
+    public bool AllowWallClimb { get; set; } = true;
+
+    /// <summary>Allows the pet to land and walk on top of visible application windows.</summary>
+    [JsonPropertyName("perchOnWindows")]
+    public bool PerchOnWindows { get; set; } = true;
+
     /// <summary>Resolved language enum.</summary>
     [JsonIgnore]
     public AppLanguage Language => string.Equals(LanguageCode, "en", StringComparison.OrdinalIgnoreCase)
@@ -161,6 +169,8 @@ public sealed class AppSettings
         BreakReminderEnabled = BreakReminderEnabled,
         BreakIntervalMinutes = BreakIntervalMinutes,
         ResetBreakOnSleep = ResetBreakOnSleep,
-        AllowIdleActions = AllowIdleActions
+        AllowIdleActions = AllowIdleActions,
+        AllowWallClimb = AllowWallClimb,
+        PerchOnWindows = PerchOnWindows
     };
 }

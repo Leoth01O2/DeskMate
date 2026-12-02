@@ -196,6 +196,8 @@
               <CheckBox x:Name="GravityCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
               <CheckBox x:Name="DialoguesCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
               <CheckBox x:Name="IdleActionsCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
+              <CheckBox x:Name="WallClimbCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
+              <CheckBox x:Name="WindowPerchCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
             </StackPanel>
           </Border>
 

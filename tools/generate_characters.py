@@ -28,7 +28,7 @@ GROUND_Y = 234 * SS
 CENTER_X = 128 * SS
 
 COLS = 16
-ROWS = 10  # idle, walk, sit, sleep, happy, surprised, drag, fall, action, wave
+ROWS = 11  # idle, walk, sit, sleep, happy, surprised, drag, fall, action, wave, climb
 
 
 def quad_bezier(p0: tuple[float, float], p1: tuple[float, float], p2: tuple[float, float], steps: int = 18):
@@ -248,8 +248,19 @@ def render_mochi_frame(state: str, idx: int, total: int) -> Image.Image:
         eye_mode = "happy"
         mouth_mode = "open_happy"
         tail_wave = bob * 32
+    elif state == "climb":
+        # Facing RIGHT wall, alternating paw climbs upward
+        scramble = math.sin(phase)
+        body_dx = 34
+        body_dy = -42 + math.sin(phase * 2) * 10
+        tilt_deg = -14
+        arm_l_y = -62 + scramble * 36
+        arm_r_y = -62 - scramble * 36
+        leg_l_ang = -18 + scramble * 28
+        leg_r_ang = -18 - scramble * 28
+        tail_wave = math.cos(phase) * 38
 
-    if not floating:
+    if not floating and state != "climb":
         shadow_rx = 165 if sleeping else (142 if sitting else 132)
         draw_ground_shadow(d, CENTER_X + body_dx, GROUND_Y, shadow_rx, 26, 48)
 
@@ -520,8 +531,16 @@ def render_byte_frame(state: str, idx: int, total: int) -> Image.Image:
         hover_y = -18 + math.sin(phase) * 12
         led_mode = "happy"
         arm_r_ang = -115 + math.sin(phase * 2) * 28
+    elif state == "climb":
+        # Tilted into the RIGHT wall climbing with upward thruster pulses
+        dx = 30
+        hover_y = -48 + math.sin(phase * 2) * 12
+        tilt_deg = 22
+        arm_l_ang = -45 + math.sin(phase) * 24
+        arm_r_ang = -45 - math.sin(phase) * 24
+        thruster_power = 1.5
 
-    if state not in ("drag", "fall"):
+    if state not in ("drag", "fall", "climb"):
         draw_ground_shadow(d, CENTER_X + dx, GROUND_Y, 118, 22, 42)
 
     bot = Image.new("RGBA", (HI, HI), (0, 0, 0, 0))
@@ -628,27 +647,196 @@ def render_byte_frame(state: str, idx: int, total: int) -> Image.Image:
 
 
 # =============================================================================
-# CHARACTER 3: SHADOW (Expressive Black Stickman + Crisp Light Sticker Rim)
+# CHARACTER 3: SHADOW (Stylized Ink-Sketch Stickman with Card Magic & Calligraphy Brush)
 # =============================================================================
 
-STICK_BLACK = (18, 18, 24, 255)
-STICK_RIM = (248, 250, 254, 230)
+INK_BLACK = (20, 22, 28, 255)
+INK_BASE = (214, 218, 226, 255)
+INK_SHADE = (138, 145, 160, 255)
+INK_WISP = (24, 26, 34, 235)
+BRUSH_WOOD = (156, 74, 34, 255)
+BRUSH_WOOD_DARK = (104, 46, 20, 255)
+BRUSH_GOLD = (236, 184, 48, 255)
+CARD_WHITE = (250, 248, 242, 255)
+CARD_RED = (214, 52, 68, 255)
+STICK_RIM = (250, 252, 255, 235)
 
 
 def apply_sticker_rim(fg: Image.Image, rim_radius_px: int = 8) -> Image.Image:
-    """Adds a uniform soft off-white sticker rim around the black stickman so it pops on dark & light themes."""
+    """Adds a uniform soft off-white sticker rim so both ink outlines and shaded fills pop on dark/light themes."""
     alpha = fg.getchannel("A")
-    # Dilate alpha cleanly
     dilated = alpha.filter(ImageFilter.MaxFilter(rim_radius_px * 2 + 1))
     rim = Image.new("RGBA", fg.size, (STICK_RIM[0], STICK_RIM[1], STICK_RIM[2], 0))
-    # Multiply dilated alpha by rim opacity
     rim_alpha = dilated.point(lambda a: int(a * (STICK_RIM[3] / 255.0)))
     rim.putalpha(rim_alpha)
     rim.alpha_composite(fg)
     return rim
 
 
-def draw_stickman_rig(
+def _perp(p0: tuple[float, float], p1: tuple[float, float]) -> tuple[float, float]:
+    dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+    length = math.hypot(dx, dy) or 1.0
+    return (-dy / length, dx / length)
+
+
+def draw_ink_seg_outline(
+    draw: ImageDraw.ImageDraw,
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    r0: float,
+    r1: float,
+    ol: float = 9.5,
+):
+    nx, ny = _perp(p0, p1)
+    outer_poly = [
+        (p0[0] + nx * (r0 + ol), p0[1] + ny * (r0 + ol)),
+        (p1[0] + nx * (r1 + ol), p1[1] + ny * (r1 + ol)),
+        (p1[0] - nx * (r1 + ol), p1[1] - ny * (r1 + ol)),
+        (p0[0] - nx * (r0 + ol), p0[1] - ny * (r0 + ol)),
+    ]
+    draw.polygon(outer_poly, fill=INK_BLACK)
+    draw.ellipse((p0[0] - r0 - ol, p0[1] - r0 - ol, p0[0] + r0 + ol, p0[1] + r0 + ol), fill=INK_BLACK)
+    draw.ellipse((p1[0] - r1 - ol, p1[1] - r1 - ol, p1[0] + r1 + ol, p1[1] + r1 + ol), fill=INK_BLACK)
+
+
+def draw_ink_seg_fill(
+    draw: ImageDraw.ImageDraw,
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    r0: float,
+    r1: float,
+    shade_side: int = 1,
+):
+    nx, ny = _perp(p0, p1)
+    inner_poly = [
+        (p0[0] + nx * r0, p0[1] + ny * r0),
+        (p1[0] + nx * r1, p1[1] + ny * r1),
+        (p1[0] - nx * r1, p1[1] - ny * r1),
+        (p0[0] - nx * r0, p0[1] - ny * r0),
+    ]
+    draw.polygon(inner_poly, fill=INK_BASE)
+    draw.ellipse((p0[0] - r0, p0[1] - r0, p0[0] + r0, p0[1] + r0), fill=INK_BASE)
+    draw.ellipse((p1[0] - r1, p1[1] - r1, p1[0] + r1, p1[1] + r1), fill=INK_BASE)
+
+    s = float(shade_side)
+    shade_poly = [
+        (p0[0] + nx * (r0 * 0.08 * s), p0[1] + ny * (r0 * 0.08 * s)),
+        (p1[0] + nx * (r1 * 0.08 * s), p1[1] + ny * (r1 * 0.08 * s)),
+        (p1[0] + nx * (r1 * s), p1[1] + ny * (r1 * s)),
+        (p0[0] + nx * (r0 * s), p0[1] + ny * (r0 * s)),
+    ]
+    draw.polygon(shade_poly, fill=INK_SHADE)
+
+
+def draw_ink_hand_outline(draw: ImageDraw.ImageDraw, wrist: tuple[float, float], dir_angle_deg: float, spread: bool, scale: float = 1.0):
+    rad = math.radians(dir_angle_deg)
+    if not spread:
+        r = 14 * scale
+        draw.ellipse((wrist[0] - r - 8, wrist[1] - r - 8, wrist[0] + r + 8, wrist[1] + r + 8), fill=INK_BLACK)
+        return
+
+    palm_x = wrist[0] + math.cos(rad) * 14 * scale
+    palm_y = wrist[1] + math.sin(rad) * 14 * scale
+    pr = 13 * scale
+    draw.ellipse((palm_x - pr - 8, palm_y - pr - 8, palm_x + pr + 8, palm_y + pr + 8), fill=INK_BLACK)
+    for fa, fl in zip((-48, -18, 12, 42), (26, 34, 32, 24)):
+        a = rad + math.radians(fa)
+        tip = (palm_x + math.cos(a) * fl * scale, palm_y + math.sin(a) * fl * scale)
+        draw_capsule_path(draw, [(palm_x, palm_y), tip], 16 * scale, INK_BLACK)
+
+
+def draw_ink_hand_fill(draw: ImageDraw.ImageDraw, wrist: tuple[float, float], dir_angle_deg: float, spread: bool, scale: float = 1.0):
+    rad = math.radians(dir_angle_deg)
+    if not spread:
+        r = 14 * scale
+        draw.ellipse((wrist[0] - r, wrist[1] - r, wrist[0] + r, wrist[1] + r), fill=INK_BASE)
+        return
+
+    palm_x = wrist[0] + math.cos(rad) * 14 * scale
+    palm_y = wrist[1] + math.sin(rad) * 14 * scale
+    pr = 13 * scale
+    draw.ellipse((palm_x - pr, palm_y - pr, palm_x + pr, palm_y + pr), fill=INK_BASE)
+    for fa, fl in zip((-48, -18, 12, 42), (26, 34, 32, 24)):
+        a = rad + math.radians(fa)
+        tip = (palm_x + math.cos(a) * fl * scale, palm_y + math.sin(a) * fl * scale)
+        draw_capsule_path(draw, [(palm_x, palm_y), tip], 6.8 * scale, INK_BASE)
+
+
+def draw_playing_card(img: Image.Image, cx: float, cy: float, angle_deg: float, suit: str, scale: float = 1.0):
+    """Draws a tilted playing card (spade, heart, diamond, club) with ink border and drop shade."""
+    cw, ch = int(68 * scale), int(94 * scale)
+    pad = 24
+    card_buf = Image.new("RGBA", (cw + pad * 2, ch + pad * 2), (0, 0, 0, 0))
+    d = ImageDraw.Draw(card_buf)
+    x0, y0, x1, y1 = pad, pad, pad + cw, pad + ch
+
+    # Ink shadow behind card
+    d.rounded_rectangle((x0 + 6, y0 + 7, x1 + 6, y1 + 7), radius=10, fill=(18, 20, 26, 110))
+    d.rounded_rectangle((x0 - 6, y0 - 6, x1 + 6, y1 + 6), radius=11, fill=INK_BLACK)
+    d.rounded_rectangle((x0, y0, x1, y1), radius=7, fill=CARD_WHITE)
+
+    scx, scy = (x0 + x1) / 2, (y0 + y1) / 2
+    color = CARD_RED if suit in ("heart", "diamond") else INK_BLACK
+    sz = 18 * scale
+    if suit == "diamond":
+        d.polygon([(scx, scy - sz), (scx + sz * 0.78, scy), (scx, scy + sz), (scx - sz * 0.78, scy)], fill=color)
+    elif suit == "heart":
+        draw_heart(d, scx, scy, sz * 1.9, color)
+    elif suit == "spade":
+        d.polygon([(scx, scy - sz), (scx + sz * 0.8, scy + sz * 0.25), (scx - sz * 0.8, scy + sz * 0.25)], fill=color)
+        d.ellipse((scx - sz * 0.78, scy - sz * 0.1, scx, scy + sz * 0.65), fill=color)
+        d.ellipse((scx, scy - sz * 0.1, scx + sz * 0.78, scy + sz * 0.65), fill=color)
+        d.polygon([(scx - 4 * scale, scy + sz * 0.35), (scx + 4 * scale, scy + sz * 0.35), (scx + 7 * scale, scy + sz * 0.95), (scx - 7 * scale, scy + sz * 0.95)], fill=color)
+    else:
+        r = sz * 0.44
+        d.ellipse((scx - r, scy - sz * 0.9, scx + r, scy - sz * 0.9 + 2 * r), fill=color)
+        d.ellipse((scx - sz * 0.82, scy - r * 0.4, scx - sz * 0.82 + 2 * r, scy + r * 1.6), fill=color)
+        d.ellipse((scx + sz * 0.82 - 2 * r, scy - r * 0.4, scx + sz * 0.82, scy + r * 1.6), fill=color)
+        d.polygon([(scx - 4 * scale, scy + sz * 0.2), (scx + 4 * scale, scy + sz * 0.2), (scx + 7 * scale, scy + sz * 0.95), (scx - 7 * scale, scy + sz * 0.95)], fill=color)
+
+    rot = card_buf.rotate(-angle_deg, resample=Image.Resampling.BICUBIC, expand=True)
+    img.alpha_composite(rot, (int(round(cx - rot.width / 2)), int(round(cy - rot.height / 2))))
+
+
+def draw_ink_wisp(draw: ImageDraw.ImageDraw, pts: list[tuple[float, float]], widths: list[float]):
+    n = max(1, len(pts) - 1)
+    w_start, w_mid, w_end = widths[0], widths[len(widths) // 2], widths[-1]
+    for i in range(n):
+        t = i / n
+        w = (1 - t) * (1 - t) * w_start + 2 * (1 - t) * t * w_mid + t * t * w_end
+        draw_capsule_path(draw, [pts[i], pts[i + 1]], w, INK_WISP)
+
+
+def draw_giant_brush(img: Image.Image, grip: tuple[float, float], angle_deg: float):
+    """Draws the giant calligraphy brush with wood handle, gold collar, and ink-loaded bristles."""
+    bw, bh = 520, 170
+    buf = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
+    d = ImageDraw.Draw(buf)
+    cy = bh // 2
+
+    # Tapered wooden handle (left to ferrule)
+    draw_capsule_path(d, [(32, cy), (345, cy)], 40, INK_BLACK)
+    d.polygon([(36, cy - 8), (342, cy - 15), (342, cy + 15), (36, cy + 8)], fill=BRUSH_WOOD)
+    d.polygon([(36, cy + 1), (342, cy + 2), (342, cy + 14), (36, cy + 8)], fill=BRUSH_WOOD_DARK)
+
+    # Gold ferrule collar
+    d.rounded_rectangle((334, cy - 24, 376, cy + 24), radius=8, fill=INK_BLACK)
+    d.rounded_rectangle((340, cy - 18, 370, cy + 18), radius=5, fill=BRUSH_GOLD)
+
+    # Fluffy ink-dipped bristles + trailing ink splash
+    bristle_pts = [(370, cy - 22), (435, cy - 28), (488, cy - 6), (445, cy + 24), (370, cy + 22)]
+    draw_capsule_path(d, [(374, cy), (448, cy - 4), (485, cy - 10)], 46, INK_BLACK)
+    d.polygon(bristle_pts, fill=(225, 228, 234, 255), outline=INK_BLACK)
+    # Ink tip & sweeping tail
+    draw_capsule_path(d, quad_bezier((435, cy - 4), (485, cy - 18), (506, cy - 58)), 22, INK_BLACK)
+    draw_capsule_path(d, [(482, cy - 34), (498, cy - 62)], 12, INK_BLACK)
+
+    rot = buf.rotate(-angle_deg, resample=Image.Resampling.BICUBIC, expand=True)
+    # Offset so grip sits on wooden shaft slightly behind ferrule
+    img.alpha_composite(rot, (int(round(grip[0] - rot.width * 0.46)), int(round(grip[1] - rot.height * 0.5))))
+
+
+def draw_ink_stickman_rig(
     draw: ImageDraw.ImageDraw,
     hip: tuple[float, float],
     torso_vec: tuple[float, float],
@@ -661,26 +849,52 @@ def draw_stickman_rig(
     l_hand: tuple[float, float],
     r_elbow: tuple[float, float],
     r_hand: tuple[float, float],
-    limb_w: float = 28.0,
-    torso_w: float = 32.0,
+    spread_l_hand: bool = False,
+    spread_r_hand: bool = False,
 ):
     shoulder = (hip[0] + torso_vec[0], hip[1] + torso_vec[1])
     neck_len = math.hypot(torso_vec[0], torso_vec[1]) or 1.0
     ux, uy = torso_vec[0] / neck_len, torso_vec[1] / neck_len
-    head_center = (shoulder[0] + ux * (head_r + 16), shoulder[1] + uy * (head_r + 16))
+    head_center = (shoulder[0] + ux * (head_r + 14), shoulder[1] + uy * (head_r + 14))
+    l_hand_ang = math.degrees(math.atan2(l_hand[1] - l_elbow[1], l_hand[0] - l_elbow[0]))
+    r_hand_ang = math.degrees(math.atan2(r_hand[1] - r_elbow[1], r_hand[0] - r_elbow[0]))
 
-    # Limbs & Torso
-    draw_capsule_path(draw, [hip, l_knee, l_foot], limb_w, STICK_BLACK)
-    draw_capsule_path(draw, [hip, r_knee, r_foot], limb_w, STICK_BLACK)
-    draw_capsule_path(draw, [hip, shoulder], torso_w, STICK_BLACK)
-    draw_capsule_path(draw, [shoulder, l_elbow, l_hand], limb_w * 0.88, STICK_BLACK)
-    draw_capsule_path(draw, [shoulder, r_elbow, r_hand], limb_w * 0.88, STICK_BLACK)
+    # Pass 1: Unified silhouette outline (zero internal ball-joint seams)
+    draw_ink_seg_outline(draw, shoulder, l_elbow, 11.5, 9.5, ol=9.0)
+    draw_ink_seg_outline(draw, l_elbow, l_hand, 9.5, 7.5, ol=9.0)
+    draw_ink_hand_outline(draw, l_hand, l_hand_ang, spread_l_hand, 0.95)
+    draw_ink_seg_outline(draw, hip, l_knee, 18.0, 13.5, ol=9.5)
+    draw_ink_seg_outline(draw, l_knee, l_foot, 13.5, 8.5, ol=9.5)
+    draw_ink_seg_outline(draw, hip, shoulder, 20.5, 24.0, ol=9.5)
+    draw_ink_seg_outline(draw, hip, r_knee, 18.5, 14.0, ol=9.5)
+    draw_ink_seg_outline(draw, r_knee, r_foot, 14.0, 9.0, ol=9.5)
+    draw_ink_seg_outline(draw, shoulder, r_elbow, 12.0, 10.0, ol=9.0)
+    draw_ink_seg_outline(draw, r_elbow, r_hand, 10.0, 8.0, ol=9.0)
+    draw_ink_hand_outline(draw, r_hand, r_hand_ang, spread_r_hand, 1.0)
+    hx, hy = head_center
+    hr = head_r
+    draw.ellipse((hx - hr - 10, hy - hr - 10, hx + hr + 10, hy + hr + 10), fill=INK_BLACK)
 
-    # Round head
-    draw.ellipse(
-        (head_center[0] - head_r, head_center[1] - head_r, head_center[0] + head_r, head_center[1] + head_r),
-        fill=STICK_BLACK,
-    )
+    # Pass 2: Seamless inner fills & cel shading
+    draw_ink_seg_fill(draw, shoulder, l_elbow, 11.5, 9.5, shade_side=1)
+    draw_ink_seg_fill(draw, l_elbow, l_hand, 9.5, 7.5, shade_side=1)
+    draw_ink_hand_fill(draw, l_hand, l_hand_ang, spread_l_hand, 0.95)
+    draw_ink_seg_fill(draw, hip, l_knee, 18.0, 13.5, shade_side=1)
+    draw_ink_seg_fill(draw, l_knee, l_foot, 13.5, 8.5, shade_side=1)
+    draw_ink_seg_fill(draw, hip, shoulder, 20.5, 24.0, shade_side=1)
+    draw_ink_seg_fill(draw, hip, r_knee, 18.5, 14.0, shade_side=1)
+    draw_ink_seg_fill(draw, r_knee, r_foot, 14.0, 9.0, shade_side=1)
+
+    # Subtle ink collar line around head base, then shaded blank comic head
+    draw.ellipse((hx - hr - 7, hy - hr - 7, hx + hr + 7, hy + hr + 7), fill=INK_BLACK)
+    draw.ellipse((hx - hr, hy - hr, hx + hr, hy + hr), fill=INK_BASE)
+    draw.pieslice((hx - hr, hy - hr, hx + hr, hy + hr), 100, 250, fill=INK_SHADE)
+    draw.ellipse((hx - hr * 0.65 + 14, hy - hr * 0.85 - 6, hx + hr * 0.96, hy + hr * 0.72), fill=INK_BASE)
+
+    # Front arm fill on top with light overlap stroke
+    draw_ink_seg_fill(draw, shoulder, r_elbow, 12.0, 10.0, shade_side=1)
+    draw_ink_seg_fill(draw, r_elbow, r_hand, 10.0, 8.0, shade_side=1)
+    draw_ink_hand_fill(draw, r_hand, r_hand_ang, spread_r_hand, 1.0)
 
 
 def render_stickman_frame(state: str, idx: int, total: int) -> Image.Image:
@@ -694,147 +908,172 @@ def render_stickman_frame(state: str, idx: int, total: int) -> Image.Image:
     t = idx / max(1, total)
     phase = t * math.tau
     cx = CENTER_X
-    gy = GROUND_Y - 14  # Foot capsule radius clearance so feet kiss GROUND_Y cleanly
-    head_r = 68.0
+    gy = GROUND_Y - 14
+    head_r = 62.0
 
     # Default standing idle parameters
-    hip = (cx, gy - 175.0)
-    torso = (0.0, -155.0)
-    l_knee, l_foot = (cx - 30, gy - 88), (cx - 34, gy)
-    r_knee, r_foot = (cx + 30, gy - 88), (cx + 34, gy)
-    l_elbow, l_hand = (cx - 56, gy - 255), (cx - 48, gy - 180)
-    r_elbow, r_hand = (cx + 56, gy - 255), (cx + 48, gy - 180)
+    hip = (cx, gy - 182.0)
+    torso = (4.0, -155.0)
+    l_knee, l_foot = (cx - 32, gy - 92), (cx - 42, gy)
+    r_knee, r_foot = (cx + 34, gy - 92), (cx + 42, gy)
+    l_elbow, l_hand = (cx - 64, gy - 256), (cx - 54, gy - 182)
+    r_elbow, r_hand = (cx + 68, gy - 256), (cx + 58, gy - 182)
+    spread_l = False
+    spread_r = False
 
     if state == "idle":
-        bob = math.sin(phase) * 10.0
+        bob = math.sin(phase) * 9.0
         lean = math.sin(phase * 0.5) * 6.0
-        hip = (cx, gy - 174 + bob)
-        torso = (lean, -152 - bob * 0.3)
-        l_knee, l_foot = (cx - 32, gy - 88), (cx - 38, gy)
-        r_knee, r_foot = (cx + 32, gy - 88), (cx + 38, gy)
-        l_elbow, l_hand = (cx - 58 + lean, gy - 245 + bob), (cx - 46, gy - 176 + bob * 0.5)
-        r_elbow, r_hand = (cx + 60 + lean, gy - 245 + bob), (cx + 52, gy - 176 - bob * 0.5)
+        hip = (cx, gy - 180 + bob)
+        torso = (lean + 4, -154 - bob * 0.25)
+        l_knee, l_foot = (cx - 34, gy - 92), (cx - 44, gy)
+        r_knee, r_foot = (cx + 36, gy - 92), (cx + 46, gy)
+        l_elbow, l_hand = (cx - 66 + lean, gy - 248 + bob), (cx - 56, gy - 178 + bob * 0.4)
+        r_elbow, r_hand = (cx + 68 + lean, gy - 248 + bob), (cx + 58, gy - 178 - bob * 0.4)
+        spread_l = True
+        draw_ink_wisp(d, quad_bezier((cx - 12, gy - 322), (cx - 72, gy - 292), (cx - 118, gy - 328 - bob * 1.5)), [18, 12, 3])
 
     elif state == "walk":
-        # Energetic stride facing RIGHT
         stride = math.sin(phase)
         lift = abs(math.cos(phase))
-        hip = (cx, gy - 170 - lift * 22)
-        torso = (24.0, -148.0)
+        hip = (cx, gy - 178 - lift * 20)
+        torso = (26.0, -150.0)
 
-        l_foot = (cx + stride * 92, gy - max(0.0, -math.cos(phase)) * 42)
-        l_knee = ((hip[0] + l_foot[0]) * 0.5 + 24, (hip[1] + l_foot[1]) * 0.5 - 12)
+        l_foot = (cx + stride * 96, gy - max(0.0, -math.cos(phase)) * 44)
+        l_knee = ((hip[0] + l_foot[0]) * 0.5 + 26, (hip[1] + l_foot[1]) * 0.5 - 14)
 
-        r_foot = (cx - stride * 92, gy - max(0.0, math.cos(phase)) * 42)
-        r_knee = ((hip[0] + r_foot[0]) * 0.5 + 24, (hip[1] + r_foot[1]) * 0.5 - 12)
+        r_foot = (cx - stride * 96, gy - max(0.0, math.cos(phase)) * 44)
+        r_knee = ((hip[0] + r_foot[0]) * 0.5 + 26, (hip[1] + r_foot[1]) * 0.5 - 14)
 
         sh = (hip[0] + torso[0], hip[1] + torso[1])
-        l_hand = (sh[0] - stride * 78, sh[1] + 125 - abs(stride) * 18)
-        l_elbow = ((sh[0] + l_hand[0]) * 0.5 - 18, (sh[1] + l_hand[1]) * 0.5 + 8)
-        r_hand = (sh[0] + stride * 78, sh[1] + 125 - abs(stride) * 18)
-        r_elbow = ((sh[0] + r_hand[0]) * 0.5 - 18, (sh[1] + r_hand[1]) * 0.5 + 8)
+        l_hand = (sh[0] - stride * 82, sh[1] + 122 - abs(stride) * 16)
+        l_elbow = ((sh[0] + l_hand[0]) * 0.5 - 20, (sh[1] + l_hand[1]) * 0.5 + 10)
+        r_hand = (sh[0] + stride * 82, sh[1] + 122 - abs(stride) * 16)
+        r_elbow = ((sh[0] + r_hand[0]) * 0.5 - 20, (sh[1] + r_hand[1]) * 0.5 + 10)
 
     elif state == "sit":
-        # Sitting chill on taskbar edge, legs swinging slightly
-        sway = math.sin(phase) * 14.0
-        hip = (cx - 18, gy - 24)
-        torso = (-18.0, -142.0)
-        l_knee, l_foot = (cx + 42, gy - 24), (cx + 56 + sway, gy + 10)
-        r_knee, r_foot = (cx + 68, gy - 20), (cx + 84 - sway, gy + 8)
+        sway = math.sin(phase) * 12.0
+        hip = (cx - 20, gy - 24)
+        torso = (-14.0, -146.0)
+        l_knee, l_foot = (cx + 46, gy - 26), (cx + 62 + sway, gy + 8)
+        r_knee, r_foot = (cx + 68, gy - 72), (cx + 78, gy - 2)
         sh = (hip[0] + torso[0], hip[1] + torso[1])
-        l_elbow, l_hand = (sh[0] - 42, sh[1] + 72), (cx - 64, gy - 6)
-        r_elbow, r_hand = (sh[0] + 46, sh[1] + 62), (cx + 44, gy - 22)
+        l_elbow, l_hand = (sh[0] - 46, sh[1] + 68), (cx - 68, gy - 8)
+        r_elbow, r_hand = (sh[0] + 44, sh[1] + 54), (cx + 66, gy - 76)
+        spread_r = True
 
     elif state == "sleep":
-        # Reclined resting peacefully on back with one knee bent up & arm behind head
         breath = math.sin(phase) * 5.0
-        hip = (cx - 10, gy - 8)
-        torso = (-118.0, -56.0 + breath)
-        l_knee, l_foot = (cx + 42, gy - 68), (cx + 76, gy - 4)
-        r_knee, r_foot = (cx + 72, gy - 12), (cx + 140, gy - 4)
+        hip = (cx - 10, gy - 10)
+        torso = (-122.0, -56.0 + breath)
+        l_knee, l_foot = (cx + 46, gy - 68), (cx + 78, gy - 4)
+        r_knee, r_foot = (cx + 74, gy - 14), (cx + 144, gy - 4)
         sh = (hip[0] + torso[0], hip[1] + torso[1])
-        l_elbow, l_hand = (sh[0] - 46, sh[1] - 32), (sh[0] - 78, sh[1] - 6)
-        r_elbow, r_hand = (sh[0] + 46, sh[1] + 44), (cx - 26, gy - 16)
+        l_elbow, l_hand = (sh[0] - 46, sh[1] - 34), (sh[0] - 80, sh[1] - 8)
+        r_elbow, r_hand = (sh[0] + 46, sh[1] + 46), (cx - 24, gy - 16)
 
     elif state == "happy":
-        # Big celebratory star jump
-        arc = math.sin(min(1.0, t) * math.pi)
-        hip = (cx, gy - 175 - arc * 155)
-        torso = (math.sin(phase) * 14, -148)
-        l_knee, l_foot = (cx - 56, hip[1] + 75), (cx - 82 * (0.4 + 0.6 * arc), hip[1] + 150)
-        r_knee, r_foot = (cx + 56, hip[1] + 75), (cx + 82 * (0.4 + 0.6 * arc), hip[1] + 150)
+        # Levitating Card-Magic Pose (inspired directly by Image 1!)
+        float_y = math.sin(phase) * 18.0
+        hip = (cx, gy - 236 + float_y)
+        torso = (12.0, -152.0)
+        l_knee, l_foot = (cx - 48, hip[1] + 74), (cx - 34, hip[1] + 158)
+        r_knee, r_foot = (cx + 52, hip[1] + 82), (cx + 72, hip[1] + 168)
         sh = (hip[0] + torso[0], hip[1] + torso[1])
-        l_elbow, l_hand = (sh[0] - 74, sh[1] - 48 * arc), (sh[0] - 118, sh[1] - 115 * arc)
-        r_elbow, r_hand = (sh[0] + 74, sh[1] - 48 * arc), (sh[0] + 118, sh[1] - 115 * arc)
+        l_elbow, l_hand = (sh[0] - 74, sh[1] + 22), (sh[0] - 118, sh[1] - 32)
+        r_elbow, r_hand = (sh[0] + 74, sh[1] - 10), (sh[0] + 132, sh[1] - 28)
+        spread_l = True
+        spread_r = True
 
     elif state == "surprised":
         pop = math.sin(min(1.0, t) * math.pi)
-        hip = (cx - 16, gy - 165 - pop * 85)
-        torso = (-26.0, -142.0)
-        l_knee, l_foot = (cx - 48, hip[1] + 76), (cx - 58, hip[1] + 150)
-        r_knee, r_foot = (cx + 32, hip[1] + 72), (cx + 42, hip[1] + 148)
+        hip = (cx - 18, gy - 172 - pop * 85)
+        torso = (-24.0, -148.0)
+        l_knee, l_foot = (cx - 48, hip[1] + 78), (cx - 58, hip[1] + 156)
+        r_knee, r_foot = (cx + 34, hip[1] + 74), (cx + 46, hip[1] + 154)
         sh = (hip[0] + torso[0], hip[1] + torso[1])
-        l_elbow, l_hand = (sh[0] - 68, sh[1] - 12), (sh[0] - 96, sh[1] - 68)
-        r_elbow, r_hand = (sh[0] + 68, sh[1] - 12), (sh[0] + 96, sh[1] - 68)
+        l_elbow, l_hand = (sh[0] - 72, sh[1] - 14), (sh[0] - 104, sh[1] - 74)
+        r_elbow, r_hand = (sh[0] + 72, sh[1] - 14), (sh[0] + 104, sh[1] - 74)
+        spread_l = True
+        spread_r = True
 
     elif state == "drag":
-        # Grabbed mid-air, kicking & flailing limbs
         swing = math.sin(phase)
-        hip = (cx + swing * 22, gy - 265)
-        torso = (swing * 18, -142.0)
-        l_knee, l_foot = (hip[0] - 44 + swing * 28, hip[1] + 78), (hip[0] - 62 + swing * 48, hip[1] + 162)
-        r_knee, r_foot = (hip[0] + 44 + swing * 28, hip[1] + 78), (hip[0] + 62 - swing * 48, hip[1] + 162)
+        hip = (cx + swing * 22, gy - 268)
+        torso = (swing * 18, -148.0)
+        l_knee, l_foot = (hip[0] - 46 + swing * 28, hip[1] + 80), (hip[0] - 64 + swing * 48, hip[1] + 166)
+        r_knee, r_foot = (hip[0] + 46 + swing * 28, hip[1] + 80), (hip[0] + 64 - swing * 48, hip[1] + 166)
         sh = (hip[0] + torso[0], hip[1] + torso[1])
-        l_elbow, l_hand = (sh[0] - 66, sh[1] - 24 - swing * 26), (sh[0] - 112, sh[1] - 80 - swing * 26)
-        r_elbow, r_hand = (sh[0] + 66, sh[1] - 24 + swing * 26), (sh[0] + 112, sh[1] - 80 + swing * 26)
+        l_elbow, l_hand = (sh[0] - 70, sh[1] - 24 - swing * 26), (sh[0] - 116, sh[1] - 84 - swing * 26)
+        r_elbow, r_hand = (sh[0] + 70, sh[1] - 24 + swing * 26), (sh[0] + 116, sh[1] - 84 + swing * 26)
+        spread_l = True
+        spread_r = True
 
     elif state == "fall":
         flail = math.sin(phase * 2)
-        hip = (cx, gy - 260)
-        torso = (0.0, -146.0)
-        l_knee, l_foot = (cx - 52, hip[1] + 64), (cx - 42, hip[1] + 145)
-        r_knee, r_foot = (cx + 52, hip[1] + 82), (cx + 68, hip[1] + 158)
+        hip = (cx, gy - 262)
+        torso = (0.0, -150.0)
+        l_knee, l_foot = (cx - 52, hip[1] + 66), (cx - 42, hip[1] + 148)
+        r_knee, r_foot = (cx + 52, hip[1] + 82), (cx + 68, hip[1] + 162)
         sh = (hip[0] + torso[0], hip[1] + torso[1])
-        l_elbow, l_hand = (sh[0] - 72, sh[1] - 44 + flail * 26), (sh[0] - 122, sh[1] - 102 + flail * 32)
-        r_elbow, r_hand = (sh[0] + 72, sh[1] - 44 - flail * 26), (sh[0] + 122, sh[1] - 102 - flail * 32)
+        l_elbow, l_hand = (sh[0] - 74, sh[1] - 46 + flail * 26), (sh[0] - 124, sh[1] - 106 + flail * 32)
+        r_elbow, r_hand = (sh[0] + 74, sh[1] - 46 - flail * 26), (sh[0] + 124, sh[1] - 106 - flail * 32)
+        spread_l = True
+        spread_r = True
 
     elif state == "action":
-        # Side-profile parkour backflip somersault
-        arc = math.sin(t * math.pi)
-        spin_angle = t * 360.0
-        base = Image.new("RGBA", (HI, HI), (0, 0, 0, 0))
-        bd = ImageDraw.Draw(base)
-        bhip = (cx - 24, gy - 190)
-        draw_stickman_rig(
-            bd,
-            hip=bhip,
-            torso_vec=(38, -118),
-            head_r=head_r,
-            l_knee=(bhip[0] + 62, bhip[1] - 26),
-            l_foot=(bhip[0] + 28, bhip[1] + 46),
-            r_knee=(bhip[0] + 82, bhip[1] - 12),
-            r_foot=(bhip[0] + 48, bhip[1] + 62),
-            l_elbow=(bhip[0] + 56, bhip[1] - 92),
-            l_hand=(bhip[0] + 74, bhip[1] - 34),
-            r_elbow=(bhip[0] + 22, bhip[1] - 66),
-            r_hand=(bhip[0] + 64, bhip[1] - 22),
+        # Giant Calligraphy Brush Hero Strike & Dynamic Crouch (inspired directly by Image 2!)
+        bounce = math.sin(phase) * 14.0
+        swing_ang = -14.0 + math.sin(phase) * 16.0
+        hip = (cx + 8, gy - 118 + bounce * 0.5)
+        torso = (-22.0, -124.0)
+        # Dynamic crouching hero legs: left knee tucked forward, right leg braced out
+        l_knee, l_foot = (cx - 66, gy - 88), (cx - 88, gy - 14)
+        r_knee, r_foot = (cx + 76, gy - 92), (cx + 58, gy)
+        sh = (hip[0] + torso[0], hip[1] + torso[1])
+        # Front/right arm planted on ground!
+        r_elbow, r_hand = (sh[0] + 34, gy - 98), (cx + 4, gy - 4)
+        # Back/left arm gripping giant brush cleanly overhead!
+        l_elbow, l_hand = (sh[0] - 24, sh[1] - 78), (sh[0] - 10, sh[1] - 168 + bounce)
+        spread_r = True
+        draw_ink_wisp(d, quad_bezier((sh[0] - 14, sh[1] - 14), (cx - 118, gy - 255), (cx - 168, gy - 340 - bounce)), [28, 16, 4])
+        draw_ink_wisp(d, quad_bezier((sh[0] - 8, sh[1] + 24), (cx - 106, gy - 170), (cx - 150, gy - 210)), [20, 12, 3])
+        draw_ink_stickman_rig(
+            d, hip, torso, head_r,
+            l_knee, l_foot, r_knee, r_foot,
+            l_elbow, l_hand, r_elbow, r_hand,
+            spread_l_hand=False, spread_r_hand=True,
         )
-        rotated = base.rotate(spin_angle, resample=Image.Resampling.BICUBIC, center=(cx, gy - 245))
-        fg.alpha_composite(rotated, (0, int(round(-arc * 160))))
+        draw_giant_brush(fg, l_hand, swing_ang)
 
     elif state == "wave":
         bob = math.sin(phase) * 8.0
-        hip = (cx, gy - 172 + bob)
-        torso = (-8.0, -152.0)
-        l_knee, l_foot = (cx - 32, gy - 88), (cx - 38, gy)
-        r_knee, r_foot = (cx + 32, gy - 88), (cx + 38, gy)
+        hip = (cx, gy - 178 + bob)
+        torso = (-6.0, -154.0)
+        l_knee, l_foot = (cx - 34, gy - 92), (cx - 42, gy)
+        r_knee, r_foot = (cx + 34, gy - 92), (cx + 42, gy)
         sh = (hip[0] + torso[0], hip[1] + torso[1])
-        l_elbow, l_hand = (sh[0] - 58, sh[1] + 70), (sh[0] - 48, sh[1] + 135)
+        l_elbow, l_hand = (sh[0] - 60, sh[1] + 68), (sh[0] - 50, sh[1] + 132)
         wave_dx = math.sin(phase * 2) * 42
-        r_elbow, r_hand = (sh[0] + 72, sh[1] - 18), (sh[0] + 114 + wave_dx, sh[1] - 108)
+        r_elbow, r_hand = (sh[0] + 74, sh[1] - 18), (sh[0] + 116 + wave_dx, sh[1] - 110)
+        spread_r = True
+
+    elif state == "climb":
+        # Climbing cleanly along the RIGHT edge (flipped automatically for LEFT wall!)
+        step = math.sin(phase)
+        climb_x = cx + 44
+        hip = (climb_x, gy - 205 + math.sin(phase * 2) * 10)
+        torso = (22.0, -148.0)
+        l_knee, l_foot = (climb_x + 36, hip[1] + 54 - step * 34), (climb_x + 56, hip[1] + 126 - step * 36)
+        r_knee, r_foot = (climb_x + 42, hip[1] + 54 + step * 34), (climb_x + 62, hip[1] + 126 + step * 36)
+        sh = (hip[0] + torso[0], hip[1] + torso[1])
+        l_elbow, l_hand = (sh[0] + 34, sh[1] - 32 + step * 40), (climb_x + 76, sh[1] - 78 + step * 44)
+        r_elbow, r_hand = (sh[0] + 36, sh[1] - 32 - step * 40), (climb_x + 78, sh[1] - 78 - step * 44)
+        spread_l = True
+        spread_r = True
 
     if state != "action":
-        draw_stickman_rig(
+        draw_ink_stickman_rig(
             d,
             hip=hip,
             torso_vec=torso,
@@ -847,27 +1086,34 @@ def render_stickman_frame(state: str, idx: int, total: int) -> Image.Image:
             l_hand=l_hand,
             r_elbow=r_elbow,
             r_hand=r_hand,
+            spread_l_hand=spread_l,
+            spread_r_hand=spread_r,
         )
 
-    if state not in ("drag", "fall"):
-        draw_ground_shadow(sd, cx, GROUND_Y, 108 if state != "sleep" else 160, 22, 48)
+    if state == "happy":
+        # Add 4 orbiting playing cards directly onto fg so they share the crisp sticker rim!
+        bob_c = math.sin(phase) * 14.0
+        draw_playing_card(fg, cx - 190, gy - 410 - bob_c, -18 + math.sin(phase) * 6, "heart", 0.92)
+        draw_playing_card(fg, cx - 130, gy - 540 + bob_c * 0.7, -10, "diamond", 0.72)
+        draw_playing_card(fg, cx + 165, gy - 510 - bob_c * 0.8, 16, "spade", 0.95)
+        draw_playing_card(fg, cx + 185, gy - 270 + bob_c, 22 - math.cos(phase) * 6, "club", 0.82)
+    elif state == "wave":
+        draw_playing_card(fg, cx + 190, gy - 430 + math.sin(phase) * 14, 12 + math.sin(phase) * 10, "heart", 0.75)
 
-    rimmed = apply_sticker_rim(fg, rim_radius_px=10)
+    if state not in ("drag", "fall", "climb"):
+        draw_ground_shadow(sd, cx, GROUND_Y, 124 if state != "sleep" else 160, 24, 52)
+
+    rimmed = apply_sticker_rim(fg, rim_radius_px=8)
     canvas.alpha_composite(shadow_layer)
     canvas.alpha_composite(rimmed)
 
     ed = ImageDraw.Draw(canvas)
     if state == "sleep":
-        z_drift = (idx % total) * 14
+        z_drift = (idx % total) * 12
         draw_zzz(ed, cx + 80, gy - 220 - z_drift, 32, (112, 148, 232, 235), 9)
         draw_zzz(ed, cx + 124, gy - 262 - z_drift, 22, (112, 148, 232, 185), 7)
     elif state == "surprised":
         draw_bang(ed, cx + 108, gy - 415, 86, (238, 68, 78, 255))
-    elif state == "happy":
-        draw_sparkle(ed, cx - 150, gy - 430, 30, (255, 206, 68, 245))
-        draw_sparkle(ed, cx + 150, gy - 450, 26, (72, 188, 255, 240))
-    elif state == "wave":
-        draw_sparkle(ed, cx + 162, gy - 405 + math.sin(phase) * 10, 28, (72, 188, 255, 240))
 
     return canvas.resize((CELL, CELL), Image.Resampling.LANCZOS)
 
@@ -887,6 +1133,7 @@ CLIP_SPECS = [
     ("fall", 7, 8, 20, True),
     ("action", 8, 16, 28, False),
     ("wave", 9, 12, 18, True),
+    ("climb", 10, 12, 18, True),
 ]
 
 
@@ -922,7 +1169,7 @@ def build_character_pack(
     sheet.save(pack_dir / "sheet.png", format="PNG", optimize=True)
 
     # Save a crisp, tightly framed 160x160 preview icon
-    raw_preview = renderer("happy" if char_id == "byte-bot" else "idle", 0, 6)
+    raw_preview = renderer("action" if char_id == "shadow-stickman" else ("happy" if char_id == "byte-bot" else "idle"), 0, 16)
     bbox = raw_preview.getbbox()
     if bbox:
         cropped = raw_preview.crop(bbox)

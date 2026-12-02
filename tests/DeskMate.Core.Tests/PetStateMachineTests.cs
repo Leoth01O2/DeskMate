@@ -54,6 +54,7 @@ internal static class TestFixtures
         {
             manifest.Animations["action"] = new() { Sheet = "sheet.png", Row = 8, Frames = 6, Fps = 12, Loop = false };
             manifest.Animations["wave"] = new() { Sheet = "sheet.png", Row = 9, Frames = 4, Fps = 8, Loop = true };
+            manifest.Animations["climb"] = new() { Sheet = "sheet.png", Row = 10, Frames = 8, Fps = 18, Loop = true };
         }
 
         return manifest;
@@ -152,5 +153,54 @@ public sealed class PetStateMachineTests
 
         Assert.Equal(PetState.Wave, fsm.State);
         Assert.True(triggeredBreak);
+    }
+
+    [Fact]
+    public void DragAndReleaseAboveWindow_LandsOnWindowTopAndFallsWhenWindowClosed()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new() { MovementMode = MovementMode.FreeRoam, EnableGravity = true, PerchOnWindows = true };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource());
+
+        ScreenRect[] windows = [new ScreenRect(300, 420, 1100, 900)];
+
+        fsm.StartDrag(fsm.BottomCenterX, fsm.BottomCenterY - 30);
+        fsm.UpdateDrag(650, 220, 0.05);
+        fsm.EndDrag(monitor, windows, secondsSinceLastMove: 0.10);
+        Assert.Equal(PetState.Fall, fsm.State);
+
+        bool landedOnWindow = false;
+        for (int i = 0; i < 80; i++)
+        {
+            fsm.Step(0.05, monitor, windows);
+            if (fsm.State == PetState.Idle && Math.Abs(fsm.BottomCenterY - 420) <= 1.0)
+            {
+                landedOnWindow = true;
+                break;
+            }
+        }
+
+        Assert.True(landedOnWindow);
+
+        // When window disappears/minimizes, pet should detect missing floor and fall cleanly.
+        fsm.Step(0.05, monitor, []);
+        Assert.Equal(PetState.Fall, fsm.State);
+    }
+
+    [Fact]
+    public void DragAndReleaseAgainstScreenEdge_EntersClimbState()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new() { MovementMode = MovementMode.FreeRoam, EnableGravity = true, AllowWallClimb = true };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource());
+
+        fsm.StartDrag(fsm.BottomCenterX, fsm.BottomCenterY - 30);
+        fsm.UpdateDrag(monitor.WorkArea.Right - 4, 650, 0.05);
+        fsm.EndDrag(monitor, []);
+
+        Assert.Equal(PetState.Climb, fsm.State);
+        double yBefore = fsm.BottomCenterY;
+        fsm.Step(0.10, monitor, []);
+        Assert.True(fsm.BottomCenterY < yBefore);
     }
 }

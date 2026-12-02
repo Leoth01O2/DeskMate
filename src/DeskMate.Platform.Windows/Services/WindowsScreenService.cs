@@ -145,6 +145,113 @@ public sealed unsafe class WindowsScreenService : IScreenService
         }
     }
 
+    /// <inheritdoc />
+    public IReadOnlyList<ScreenRect> GetVisibleWindowPlatforms(MonitorDescriptor monitor)
+    {
+        WindowPlatformQuery query = new(monitor, (uint)Environment.ProcessId, Win32Native.GetShellWindow());
+        GCHandle handle = GCHandle.Alloc(query);
+        try
+        {
+            Win32Native.EnumWindows(&EnumWindowPlatformsCallback, GCHandle.ToIntPtr(handle));
+        }
+        finally
+        {
+            handle.Free();
+        }
+
+        return query.Platforms;
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
+    private static int EnumWindowPlatformsCallback(nint hWnd, nint lParam)
+    {
+        GCHandle handle = GCHandle.FromIntPtr(lParam);
+        if (handle.Target is not WindowPlatformQuery query)
+        {
+            return 0;
+        }
+
+        if (query.Platforms.Count >= 6)
+        {
+            return 0;
+        }
+
+        if (!Win32Native.IsWindowVisible(hWnd) || Win32Native.IsIconic(hWnd) || hWnd == query.ShellHwnd)
+        {
+            return 1;
+        }
+
+        nint exStyle = Win32Native.GetWindowLongPtr(hWnd, Win32Native.GWL_EXSTYLE);
+        if ((exStyle.ToInt64() & Win32Native.WS_EX_TOOLWINDOW) != 0)
+        {
+            return 1;
+        }
+
+        _ = Win32Native.GetWindowThreadProcessId(hWnd, out uint pid);
+        if (pid == 0 || pid == query.SelfPid)
+        {
+            return 1;
+        }
+
+        if (Win32Native.DwmGetWindowAttribute(hWnd, Win32Native.DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0)
+        {
+            return 1;
+        }
+
+        char* classBuf = stackalloc char[128];
+        int len = Win32Native.GetClassName(hWnd, classBuf, 128);
+        string className = len > 0 ? new string(classBuf, 0, len) : string.Empty;
+        if (IgnoredShellClasses.Contains(className))
+        {
+            return 1;
+        }
+
+        Win32Native.RECT rect;
+        if (Win32Native.DwmGetWindowAttribute(hWnd, Win32Native.DWMWA_EXTENDED_FRAME_BOUNDS, out rect, sizeof(Win32Native.RECT)) != 0)
+        {
+            if (!Win32Native.GetWindowRect(hWnd, out rect))
+            {
+                return 1;
+            }
+        }
+
+        ScreenRect work = query.Monitor.WorkArea;
+        int w = rect.Right - rect.Left;
+        int h = rect.Bottom - rect.Top;
+        if (w < 160 || h < 80)
+        {
+            return 1;
+        }
+
+        bool intersectsMonitor = rect.Right > work.Left && rect.Left < work.Right && rect.Bottom > work.Top && rect.Top < work.Bottom;
+        if (!intersectsMonitor)
+        {
+            return 1;
+        }
+
+        // Stop scanning Z-order underneath a maximized/full-work-area opaque window.
+        if (rect.Left <= work.Left + 12 && rect.Top <= work.Top + 24 &&
+            rect.Right >= work.Right - 12 && rect.Bottom >= work.Bottom - 24)
+        {
+            return 0;
+        }
+
+        if (rect.Top >= work.Top + 48 && rect.Top < work.Bottom - 40)
+        {
+            query.Platforms.Add(new ScreenRect(rect.Left, rect.Top, rect.Right, rect.Bottom));
+        }
+
+        return 1;
+    }
+
+    private sealed class WindowPlatformQuery(MonitorDescriptor monitor, uint selfPid, nint shellHwnd)
+    {
+        public MonitorDescriptor Monitor { get; } = monitor;
+        public uint SelfPid { get; } = selfPid;
+        public nint ShellHwnd { get; } = shellHwnd;
+        public List<ScreenRect> Platforms { get; } = [];
+    }
+
     [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
     private static int EnumMonitorCallback(nint hMonitor, nint hdcMonitor, Win32Native.RECT* lprcMonitor, nint dwData)
     {

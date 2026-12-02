@@ -81,4 +81,7 @@ public interface IScreenService
 
     /// <summary>Checks whether an active fullscreen non-shell window covers the specified monitor.</summary>
     bool IsMonitorCoveredByFullscreenApp(MonitorDescriptor monitor);
+
+    /// <summary>Returns visible top-level non-maximized window bounds on the given monitor in Z-order (top to bottom).</summary>
+    IReadOnlyList<ScreenRect> GetVisibleWindowPlatforms(MonitorDescriptor monitor);
 }

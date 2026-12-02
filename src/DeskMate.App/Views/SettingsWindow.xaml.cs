@@ -122,6 +122,8 @@ public partial class SettingsWindow : Window
             GravityCheck.IsChecked = s.EnableGravity;
             DialoguesCheck.IsChecked = s.EnableDialogues;
             IdleActionsCheck.IsChecked = s.AllowIdleActions;
+            WallClimbCheck.IsChecked = s.AllowWallClimb;
+            WindowPerchCheck.IsChecked = s.PerchOnWindows;
 
             BreakEnableCheck.IsChecked = s.BreakReminderEnabled;
             BreakIntervalSlider.Value = s.BreakIntervalMinutes;
@@ -180,6 +182,8 @@ public partial class SettingsWindow : Window
         GravityCheck.Content = Localizer.Get(lang, "GravityLabel");
         DialoguesCheck.Content = Localizer.Get(lang, "DialoguesLabel");
         IdleActionsCheck.Content = Localizer.Get(lang, "IdleActionsLabel");
+        WallClimbCheck.Content = Localizer.Get(lang, "WallClimbLabel");
+        WindowPerchCheck.Content = Localizer.Get(lang, "WindowPerchLabel");
 
         BreakTitleText.Text = Localizer.Get(lang, "BreakSectionTitle");
         BreakEnableCheck.Content = Localizer.Get(lang, "BreakEnableLabel");
@@ -427,11 +431,15 @@ public partial class SettingsWindow : Window
         bool gravity = GravityCheck.IsChecked == true;
         bool dialogues = DialoguesCheck.IsChecked == true;
         bool idleActions = IdleActionsCheck.IsChecked == true;
+        bool wallClimb = WallClimbCheck.IsChecked == true;
+        bool windowPerch = WindowPerchCheck.IsChecked == true;
         _host.UpdateSettings(s =>
         {
             s.EnableGravity = gravity;
             s.EnableDialogues = dialogues;
             s.AllowIdleActions = idleActions;
+            s.AllowWallClimb = wallClimb;
+            s.PerchOnWindows = windowPerch;
         });
     }
 

@@ -105,6 +105,15 @@
       "fps": 18,
       "loop": true,
       "allowFlipX": true
+    },
+    "climb": {
+      "sheet": "sheet.png",
+      "row": 10,
+      "colStart": 0,
+      "frames": 12,
+      "fps": 18,
+      "loop": true,
+      "allowFlipX": true
     }
   },
   "dialogues": {

@@ -35,6 +35,8 @@ public sealed class PetStateMachine
     private double _dragOffsetX;
     private double _dragOffsetY;
     private double _dragDirAccumX;
+    private bool _climbRightWall;
+    private double _climbTargetY;
 
     // Petting gesture accumulator (horizontal reversals over the pet while hovering).
     private double _lastHoverX;
@@ -109,7 +111,7 @@ public sealed class PetStateMachine
 
     /// <summary>Advances physics, AI transitions, and frame playback.</summary>
     /// <returns>Current pose snapshot for rendering.</returns>
-    public PetPose Step(double dtSeconds, MonitorDescriptor monitor)
+    public PetPose Step(double dtSeconds, MonitorDescriptor monitor, IReadOnlyList<ScreenRect>? windowPlatforms = null)
     {
         // Clamp delta time to prevent teleporting after OS sleep/freeze.
         double dt = Math.Clamp(dtSeconds, 0.0, MaxDeltaSeconds);
@@ -131,14 +133,15 @@ public sealed class PetStateMachine
 
         _stateTimer += dt;
         double dpi = Math.Max(0.5, monitor.DpiScale);
+        double margin = GetScaledHalfWidth(dpi);
 
         switch (State)
         {
             case PetState.Idle:
-                EnsureOnFloorIfGravity(monitor);
-                if (_stateTimer >= _stateDuration)
+                EnsureOnSurfaceIfGravity(monitor, windowPlatforms);
+                if (State == PetState.Idle && _stateTimer >= _stateDuration)
                 {
-                    ChooseNextAutonomousState(monitor);
+                    ChooseNextAutonomousState(monitor, windowPlatforms);
                 }
                 break;
 
@@ -149,34 +152,44 @@ public sealed class PetStateMachine
                     break;
                 }
 
+                (double surfLeft, double surfRight, bool isTaskbar) = ResolveSurfaceHorizontalBounds(monitor, windowPlatforms);
+                double minWalkX = surfLeft + margin;
+                double maxWalkX = Math.Max(minWalkX, surfRight - margin);
+                _walkTargetX = Math.Clamp(_walkTargetX, minWalkX, maxWalkX);
+
                 double speedPx = _settings.WalkSpeedDipPerSec * dpi;
                 double diff = _walkTargetX - _x;
                 if (Math.Abs(diff) <= Math.Max(2.0, speedPx * dt))
                 {
                     _x = _walkTargetX;
                     _vx = 0;
-                    EnterState(_random.NextDouble() < 0.45 ? PetState.Sit : PetState.Idle);
+
+                    bool nearScreenLeft = isTaskbar && Math.Abs(_x - minWalkX) <= 8.0 * dpi;
+                    bool nearScreenRight = isTaskbar && Math.Abs(_x - maxWalkX) <= 8.0 * dpi;
+                    if ((nearScreenLeft || nearScreenRight) && CanStartWallClimb() && _random.NextDouble() < 0.55)
+                    {
+                        StartWallClimb(nearScreenRight, monitor);
+                    }
+                    else
+                    {
+                        EnterState(_random.NextDouble() < 0.45 ? PetState.Sit : PetState.Idle);
+                    }
                 }
                 else
                 {
                     FacingRight = diff > 0;
                     _vx = FacingRight ? speedPx : -speedPx;
-                    _x += _vx * dt;
-                    ClampHorizontal(monitor);
+                    _x = Math.Clamp(_x + (_vx * dt), minWalkX, maxWalkX);
                 }
 
-                EnsureOnFloorIfGravity(monitor);
+                EnsureOnSurfaceIfGravity(monitor, windowPlatforms);
                 break;
 
             case PetState.Sit:
-                EnsureOnFloorIfGravity(monitor);
-                if (_stateTimer >= _stateDuration)
+                EnsureOnSurfaceIfGravity(monitor, windowPlatforms);
+                if (State == PetState.Sit && _stateTimer >= _stateDuration)
                 {
-                    if (_settings.MovementMode == MovementMode.FreeRoam && _random.NextDouble() < 0.45)
-                    {
-                        EnterState(PetState.Sleep);
-                    }
-                    else if (_settings.MovementMode == MovementMode.Pinned && _random.NextDouble() < 0.6)
+                    if (_random.NextDouble() < 0.5)
                     {
                         EnterState(PetState.Sleep);
                     }
@@ -188,16 +201,37 @@ public sealed class PetStateMachine
                 break;
 
             case PetState.Sleep:
-                EnsureOnFloorIfGravity(monitor);
-                if (_stateTimer >= _stateDuration)
+                EnsureOnSurfaceIfGravity(monitor, windowPlatforms);
+                if (State == PetState.Sleep && _stateTimer >= _stateDuration)
                 {
                     EnterState(PetState.Idle);
+                }
+                break;
+
+            case PetState.Climb:
+                double climbSpeedPx = 88.0 * dpi;
+                double edgeInset = Math.Max(14.0 * dpi, margin * 0.68);
+                _x = _climbRightWall
+                    ? monitor.WorkArea.Right - edgeInset
+                    : monitor.WorkArea.Left + edgeInset;
+                FacingRight = _climbRightWall;
+                _y -= climbSpeedPx * dt;
+
+                double topLimit = monitor.WorkArea.Top + GetScaledHalfHeight(dpi) * 1.4;
+                if (_y <= Math.Max(_climbTargetY, topLimit) || _stateTimer >= _stateDuration)
+                {
+                    // Hop gracefully inward off the wall back toward windows/taskbar.
+                    _vx = (_climbRightWall ? -1.0 : 1.0) * 165.0 * dpi;
+                    _vy = -120.0 * dpi;
+                    FacingRight = !_climbRightWall;
+                    EnterState(PetState.Fall, forceRestart: true);
                 }
                 break;
 
             case PetState.Fall:
                 double gravityPx = GravityDipPerSec2 * dpi;
                 double maxFallPx = MaxFallSpeedDipPerSec * dpi;
+                double prevY = _y;
 
                 _vx *= Math.Pow(0.25, dt);
                 _vy = Math.Min(maxFallPx, _vy + (gravityPx * dt));
@@ -205,7 +239,16 @@ public sealed class PetStateMachine
                 _y += _vy * dt;
 
                 ClampHorizontal(monitor);
-                if (_y >= monitor.WorkArea.Bottom)
+
+                if (_vy > 0 && _settings.PerchOnWindows && windowPlatforms is not null && TryFindLandingWindow(prevY, _y, _x, margin, monitor, windowPlatforms, out double landingY))
+                {
+                    _y = landingY;
+                    _vx = 0;
+                    _vy = 0;
+                    EnterState(PetState.Idle);
+                    PositionCommitted?.Invoke(_x, _y);
+                }
+                else if (_y >= monitor.WorkArea.Bottom)
                 {
                     _y = monitor.WorkArea.Bottom;
                     _vx = 0;
@@ -219,8 +262,8 @@ public sealed class PetStateMachine
             case PetState.Surprised:
             case PetState.Action:
             case PetState.Wave:
-                EnsureOnFloorIfGravity(monitor);
-                if (_animation.IsOneShotCompleted || _stateTimer >= _stateDuration)
+                EnsureOnSurfaceIfGravity(monitor, windowPlatforms);
+                if ((_animation.IsOneShotCompleted || _stateTimer >= _stateDuration) && State != PetState.Fall)
                 {
                     EnterState(PetState.Idle);
                 }
@@ -296,13 +339,26 @@ public sealed class PetStateMachine
         _y = newY;
     }
 
-    /// <summary>Releases drag and either falls to floor or stays pinned.</summary>
-    public void EndDrag(MonitorDescriptor monitor)
+    /// <summary>Releases drag and either grabs a wall, falls to a window/floor, or stays pinned.</summary>
+    public void EndDrag(MonitorDescriptor monitor, IReadOnlyList<ScreenRect>? windowPlatforms = null, double secondsSinceLastMove = 0.0)
     {
         if (State != PetState.Drag)
         {
             return;
         }
+
+        if (secondsSinceLastMove > 0.06)
+        {
+            _vx = 0;
+            _vy = 0;
+        }
+
+        double dpi = Math.Max(0.5, monitor.DpiScale);
+        double halfW = GetScaledHalfWidth(dpi);
+        double wallSnapPx = halfW + (22.0 * dpi);
+
+        bool nearLeftWall = (_x - monitor.WorkArea.Left) <= wallSnapPx;
+        bool nearRightWall = (monitor.WorkArea.Right - _x) <= wallSnapPx;
 
         ClampHorizontal(monitor);
         if (_y > monitor.WorkArea.Bottom)
@@ -310,18 +366,40 @@ public sealed class PetStateMachine
             _y = monitor.WorkArea.Bottom;
         }
 
-        if (_settings.EnableGravity && _settings.MovementMode == MovementMode.FreeRoam && _y < monitor.WorkArea.Bottom - 2)
+        if (_settings.MovementMode == MovementMode.FreeRoam &&
+            (nearLeftWall || nearRightWall) &&
+            _y < monitor.WorkArea.Bottom - (48.0 * dpi) &&
+            CanStartWallClimb())
         {
-            EnterState(PetState.Fall, forceRestart: true);
+            StartWallClimb(nearRightWall, monitor);
+            return;
         }
-        else
+
+        if (_settings.EnableGravity && _settings.MovementMode == MovementMode.FreeRoam)
         {
-            _vx = 0;
-            _vy = 0;
-            _y = Math.Clamp(_y, monitor.WorkArea.Top + GetScaledHalfHeight(monitor.DpiScale), monitor.WorkArea.Bottom);
-            EnterState(PetState.Idle, forceRestart: true);
-            PositionCommitted?.Invoke(_x, _y);
+            if (_settings.PerchOnWindows && windowPlatforms is not null &&
+                TryFindLandingWindow(_y - 16.0, _y + 16.0, _x, halfW, monitor, windowPlatforms, out double snapY))
+            {
+                _y = snapY;
+                _vx = 0;
+                _vy = 0;
+                EnterState(PetState.Idle, forceRestart: true);
+                PositionCommitted?.Invoke(_x, _y);
+                return;
+            }
+
+            if (_y < monitor.WorkArea.Bottom - 2)
+            {
+                EnterState(PetState.Fall, forceRestart: true);
+                return;
+            }
         }
+
+        _vx = 0;
+        _vy = 0;
+        _y = Math.Clamp(_y, monitor.WorkArea.Top + GetScaledHalfHeight(dpi), monitor.WorkArea.Bottom);
+        EnterState(PetState.Idle, forceRestart: true);
+        PositionCommitted?.Invoke(_x, _y);
     }
 
     /// <summary>Handles a single left click on opaque pixels.</summary>
@@ -416,14 +494,14 @@ public sealed class PetStateMachine
     /// <summary>Clamps pet bounds into the provided monitor work area (e.g. after taskbar resize).</summary>
     public void EnsureInsideMonitor(MonitorDescriptor monitor)
     {
-        if (State == PetState.Drag)
+        if (State is PetState.Drag or PetState.Climb)
         {
             return;
         }
 
         ClampHorizontal(monitor);
         double minY = monitor.WorkArea.Top + GetScaledHalfHeight(monitor.DpiScale);
-        if (_settings.MovementMode == MovementMode.FreeRoam && _settings.EnableGravity && State != PetState.Fall)
+        if (_settings.MovementMode == MovementMode.FreeRoam && _settings.EnableGravity && State != PetState.Fall && !_settings.PerchOnWindows)
         {
             _y = monitor.WorkArea.Bottom;
         }
@@ -449,7 +527,7 @@ public sealed class PetStateMachine
         ClampHorizontal(monitor);
     }
 
-    private void ChooseNextAutonomousState(MonitorDescriptor monitor)
+    private void ChooseNextAutonomousState(MonitorDescriptor monitor, IReadOnlyList<ScreenRect>? windowPlatforms)
     {
         if (_settings.MovementMode == MovementMode.Pinned)
         {
@@ -472,15 +550,26 @@ public sealed class PetStateMachine
         double roll = _random.NextDouble();
         if (roll < 0.50)
         {
+            (double surfLeft, double surfRight, bool isTaskbar) = ResolveSurfaceHorizontalBounds(monitor, windowPlatforms);
             double margin = GetScaledHalfWidth(monitor.DpiScale) + (16.0 * monitor.DpiScale);
-            double minX = monitor.WorkArea.Left + margin;
-            double maxX = Math.Max(minX, monitor.WorkArea.Right - margin);
+            double minX = surfLeft + margin;
+            double maxX = Math.Max(minX, surfRight - margin);
             double span = maxX - minX;
-            _walkTargetX = span > 20 ? minX + (_random.NextDouble() * span) : minX;
-            if (Math.Abs(_walkTargetX - _x) < 40 * monitor.DpiScale && span > 100 * monitor.DpiScale)
+
+            // Occasionally walk all the way to the screen edge to climb!
+            if (isTaskbar && CanStartWallClimb() && _random.NextDouble() < 0.22 && span > 40)
             {
-                _walkTargetX = _x > (minX + (span * 0.5)) ? minX + (span * 0.2) : maxX - (span * 0.2);
+                _walkTargetX = _x > (minX + span * 0.5) ? maxX : minX;
             }
+            else
+            {
+                _walkTargetX = span > 20 ? minX + (_random.NextDouble() * span) : minX;
+                if (Math.Abs(_walkTargetX - _x) < 40 * monitor.DpiScale && span > 100 * monitor.DpiScale)
+                {
+                    _walkTargetX = _x > (minX + (span * 0.5)) ? minX + (span * 0.2) : maxX - (span * 0.2);
+                }
+            }
+
             EnterState(PetState.Walk);
         }
         else if (roll < 0.78)
@@ -508,8 +597,9 @@ public sealed class PetStateMachine
             PetState.Sleep => 9.0 + (_random.NextDouble() * 8.0),
             PetState.Happy => 1.6,
             PetState.Surprised => 1.1,
-            PetState.Action => 2.2,
+            PetState.Action => 2.4,
             PetState.Wave => 4.5,
+            PetState.Climb => 3.0 + (_random.NextDouble() * 2.5),
             _ => 8.0
         };
 
@@ -529,15 +619,105 @@ public sealed class PetStateMachine
         PetState.Fall => "fall",
         PetState.Action => "action",
         PetState.Wave => "wave",
+        PetState.Climb => "climb",
         _ => "idle"
     };
 
-    private void EnsureOnFloorIfGravity(MonitorDescriptor monitor)
+    private bool CanStartWallClimb() =>
+        _settings.MovementMode == MovementMode.FreeRoam &&
+        _settings.AllowWallClimb &&
+        _manifest.Animations.ContainsKey("climb");
+
+    private void StartWallClimb(bool rightWall, MonitorDescriptor monitor)
     {
-        if (_settings.MovementMode == MovementMode.FreeRoam && _settings.EnableGravity && _y < monitor.WorkArea.Bottom - 2)
+        double dpi = Math.Max(0.5, monitor.DpiScale);
+        double minClimbTop = monitor.WorkArea.Top + (GetScaledHalfHeight(dpi) * 1.6);
+        double maxClimbEnd = Math.Max(minClimbTop + 20, monitor.WorkArea.Bottom - (160.0 * dpi));
+        _climbRightWall = rightWall;
+        FacingRight = rightWall;
+        _vx = 0;
+        _vy = 0;
+        _climbTargetY = minClimbTop + (_random.NextDouble() * Math.Max(20.0, (maxClimbEnd - minClimbTop) * 0.65));
+        EnterState(PetState.Climb, forceRestart: true);
+    }
+
+    private (double Left, double Right, bool IsTaskbar) ResolveSurfaceHorizontalBounds(
+        MonitorDescriptor monitor,
+        IReadOnlyList<ScreenRect>? windowPlatforms)
+    {
+        if (_y < monitor.WorkArea.Bottom - 6 && _settings.PerchOnWindows && windowPlatforms is not null)
         {
-            EnterState(PetState.Fall);
+            double margin = GetScaledHalfWidth(monitor.DpiScale);
+            foreach (ScreenRect plat in windowPlatforms)
+            {
+                if (Math.Abs(_y - plat.Top) <= 6.0 && _x >= plat.Left + margin - 6 && _x <= plat.Right - margin + 6)
+                {
+                    return (plat.Left, plat.Right, false);
+                }
+            }
         }
+
+        return (monitor.WorkArea.Left, monitor.WorkArea.Right, true);
+    }
+
+    private static bool TryFindLandingWindow(
+        double prevY,
+        double newY,
+        double x,
+        double margin,
+        MonitorDescriptor monitor,
+        IReadOnlyList<ScreenRect> windowPlatforms,
+        out double landingY)
+    {
+        foreach (ScreenRect plat in windowPlatforms)
+        {
+            if (plat.Top < monitor.WorkArea.Top + 40 || plat.Top >= monitor.WorkArea.Bottom - 20)
+            {
+                continue;
+            }
+
+            if (plat.Width < margin * 2.5)
+            {
+                continue;
+            }
+
+            if (x >= plat.Left + margin && x <= plat.Right - margin &&
+                prevY <= plat.Top + 6.0 && newY >= plat.Top)
+            {
+                landingY = plat.Top;
+                return true;
+            }
+        }
+
+        landingY = 0;
+        return false;
+    }
+
+    private void EnsureOnSurfaceIfGravity(MonitorDescriptor monitor, IReadOnlyList<ScreenRect>? windowPlatforms)
+    {
+        if (_settings.MovementMode != MovementMode.FreeRoam || !_settings.EnableGravity)
+        {
+            return;
+        }
+
+        if (_y >= monitor.WorkArea.Bottom - 2)
+        {
+            return;
+        }
+
+        if (_settings.PerchOnWindows && windowPlatforms is not null)
+        {
+            double margin = GetScaledHalfWidth(monitor.DpiScale);
+            foreach (ScreenRect plat in windowPlatforms)
+            {
+                if (Math.Abs(_y - plat.Top) <= 6.0 && _x >= plat.Left + margin - 6 && _x <= plat.Right - margin + 6)
+                {
+                    return;
+                }
+            }
+        }
+
+        EnterState(PetState.Fall);
     }
 
     private void ClampHorizontal(MonitorDescriptor monitor)

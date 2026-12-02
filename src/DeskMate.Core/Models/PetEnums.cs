@@ -33,7 +33,10 @@ public enum PetState
     Action = 8,
 
     /// <summary>Waving to draw attention (such as a break reminder).</summary>
-    Wave = 9
+    Wave = 9,
+
+    /// <summary>Climbing vertically along a monitor or window edge.</summary>
+    Climb = 10
 }
 
 /// <summary>

@@ -63,6 +63,7 @@ public sealed class PetRuntimeHost : IDisposable
 
     private double _bubbleRemainingSeconds;
     private bool _bubbleIsBreak;
+    private IReadOnlyList<ScreenRect> _windowPlatforms = [];
     private bool _hiddenByFullscreen;
     private double _fullscreenCheckAccum;
     private double _dragLastCursorTime;
@@ -363,8 +364,10 @@ public sealed class PetRuntimeHost : IDisposable
 
         _petWindow.DragEnded += () =>
         {
+            double sinceMove = Math.Max(0.0, _wallClock.Elapsed.TotalSeconds - _dragLastCursorTime);
             _activeMonitor = _screenService.GetMonitorAt((int)Math.Round(_fsm.BottomCenterX), (int)Math.Round(_fsm.BottomCenterY));
-            _fsm.EndDrag(_activeMonitor);
+            _windowPlatforms = _settings.PerchOnWindows ? _screenService.GetVisibleWindowPlatforms(_activeMonitor) : [];
+            _fsm.EndDrag(_activeMonitor, _windowPlatforms, sinceMove);
             PresentCurrentPose(force: true);
         };
 
@@ -500,6 +503,9 @@ public sealed class PetRuntimeHost : IDisposable
             UpdateFullscreenVisibility();
             if (!_hiddenByFullscreen)
             {
+                _windowPlatforms = _settings.PerchOnWindows
+                    ? _screenService.GetVisibleWindowPlatforms(_activeMonitor)
+                    : [];
                 _petWindow.EnsureTopmost();
                 _bubbleWindow.EnsureTopmost();
             }
@@ -520,7 +526,7 @@ public sealed class PetRuntimeHost : IDisposable
 
         if (!_hiddenByFullscreen)
         {
-            _fsm.Step(dt, _activeMonitor);
+            _fsm.Step(dt, _activeMonitor, _windowPlatforms);
             PresentCurrentPose(force: false);
 
             if (_bubbleRemainingSeconds > 0)

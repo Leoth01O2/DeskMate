@@ -2,6 +2,17 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.2.0] - 2026-12-02
+
+### Added
+- **Ink-Sketch Redesign for Shadow (`shadow-stickman`):**
+  - Replaced plain tube limbs with tapered comic/ink-brush anatomy, cel-shaded fills, expressive 4-fingered hands, and trailing ink wisps.
+  - Added **Levitating Card-Magic** animation for `happy` (orbiting ♠ ♥ ♦ ♣ cards) and **Giant Calligraphy Brush Hero Strike** for `action` (wooden & gold ferrule brush with ink splashes).
+- **Screen-Edge Climbing (`Climb`) & Window Perching:**
+  - Added `climb` animations (Row 10) for all 3 characters (`mochi-cat`, `byte-bot`, `shadow-stickman`).
+  - Pets in `FreeRoam` mode can now climb left/right monitor edges (either autonomously or when dropped near a screen edge) and land/walk on top of visible non-maximized application windows (`EnumWindows` + `DWMWA_EXTENDED_FRAME_BOUNDS`, dropping naturally if the window is minimized or closed).
+  - Added toggles `AllowWallClimb` and `PerchOnWindows` in `AppSettings` and the *Behavior* settings page.
+
 ## [1.1.1] - 2026-12-02
 
 ### Fixed
