@@ -9,7 +9,7 @@ public sealed class AppSettings
 {
     /// <summary>Settings schema version for future migrations.</summary>
     [JsonPropertyName("schemaVersion")]
-    public int SchemaVersion { get; set; } = 2;
+    public int SchemaVersion { get; set; } = 3;
 
     /// <summary>Identifier of the active character pack.</summary>
     [JsonPropertyName("activeCharacterId")]
@@ -63,9 +63,9 @@ public sealed class AppSettings
     [JsonPropertyName("clickThrough")]
     public bool ClickThrough { get; set; }
 
-    /// <summary>Automatically hides or pauses the pet when a fullscreen app covers its monitor.</summary>
+    /// <summary>Automatically hides or pauses the pet only when a true borderless fullscreen app covers its monitor.</summary>
     [JsonPropertyName("hideOnFullscreen")]
-    public bool HideOnFullscreen { get; set; } = true;
+    public bool HideOnFullscreen { get; set; }
 
     /// <summary>Whether to launch DeskMate automatically on Windows sign-in.</summary>
     [JsonPropertyName("startWithWindows")]
@@ -105,6 +105,13 @@ public sealed class AppSettings
                 MaxFps = 60;
             }
             SchemaVersion = 2;
+        }
+
+        if (SchemaVersion < 3)
+        {
+            // Keep pet pinned on the top layer by default instead of hiding behind maximized/fullscreen apps.
+            HideOnFullscreen = false;
+            SchemaVersion = 3;
         }
 
         if (string.IsNullOrWhiteSpace(ActiveCharacterId))

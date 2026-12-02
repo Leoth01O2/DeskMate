@@ -258,6 +258,24 @@ public sealed unsafe class LayeredBubbleWindow : IDisposable
         }
     }
 
+    /// <summary>Re-asserts HWND_TOPMOST status for the visible bubble without activating.</summary>
+    public void EnsureTopmost()
+    {
+        if (_hwnd == nint.Zero || !_visible)
+        {
+            return;
+        }
+
+        Win32Native.SetWindowPos(
+            _hwnd,
+            Win32Native.HWND_TOPMOST,
+            0,
+            0,
+            0,
+            0,
+            Win32Native.SWP_NOMOVE | Win32Native.SWP_NOSIZE | Win32Native.SWP_NOACTIVATE);
+    }
+
     private static (int ScreenLeft, int ScreenTop) ComputeAnchoredOrigin(
         int anchorScreenX,
         int anchorScreenTopY,

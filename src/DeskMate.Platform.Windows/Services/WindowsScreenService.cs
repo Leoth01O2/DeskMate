@@ -91,17 +91,32 @@ public sealed unsafe class WindowsScreenService : IScreenService
             return false;
         }
 
-        if (!Win32Native.GetWindowRect(fg, out Win32Native.RECT rect))
+        // Ignore normal maximized windows that still have a title bar (minimize / maximize / close X).
+        nint style = Win32Native.GetWindowLongPtr(fg, Win32Native.GWL_STYLE);
+        if ((style.ToInt64() & Win32Native.WS_CAPTION) == Win32Native.WS_CAPTION)
         {
             return false;
         }
 
-        // Verify the foreground window belongs to the specific monitor where the pet lives.
+        Win32Native.RECT rect;
+        if (Win32Native.DwmGetWindowAttribute(
+                fg,
+                Win32Native.DWMWA_EXTENDED_FRAME_BOUNDS,
+                out rect,
+                sizeof(Win32Native.RECT)) != 0)
+        {
+            if (!Win32Native.GetWindowRect(fg, out rect))
+            {
+                return false;
+            }
+        }
+
+        // Verify the true borderless/exclusive fullscreen window covers the specific monitor where the pet lives.
         bool coversTargetMonitor =
-            rect.Left <= monitor.Bounds.Left + 2 &&
-            rect.Top <= monitor.Bounds.Top + 2 &&
-            rect.Right >= monitor.Bounds.Right - 2 &&
-            rect.Bottom >= monitor.Bounds.Bottom - 2;
+            rect.Left <= monitor.Bounds.Left &&
+            rect.Top <= monitor.Bounds.Top &&
+            rect.Right >= monitor.Bounds.Right &&
+            rect.Bottom >= monitor.Bounds.Bottom;
 
         if (!coversTargetMonitor)
         {

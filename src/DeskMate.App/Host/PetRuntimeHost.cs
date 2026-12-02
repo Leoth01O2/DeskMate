@@ -498,6 +498,11 @@ public sealed class PetRuntimeHost : IDisposable
         {
             _fullscreenCheckAccum = 0;
             UpdateFullscreenVisibility();
+            if (!_hiddenByFullscreen)
+            {
+                _petWindow.EnsureTopmost();
+                _bubbleWindow.EnsureTopmost();
+            }
         }
 
         if (_breakReminder.Tick(dt))

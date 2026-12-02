@@ -2,6 +2,14 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.1.1] - 2026-12-02
+
+### Fixed
+- **Stay Pinned Above Maximized Apps:**
+  - Ignored normal maximized windows with a title bar (`WS_CAPTION`) in `WindowsScreenService.IsMonitorCoveredByFullscreenApp` and switched bounds checking to `DWMWA_EXTENDED_FRAME_BOUNDS` so regular maximized windows never falsely hide the pet.
+  - Changed `HideOnFullscreen` default to `false` (migrating via `SchemaVersion = 3`) so the pet stays pinned on the top layer above apps by default unless true borderless F11/game auto-hide is explicitly enabled.
+  - Periodically re-asserted `HWND_TOPMOST` (non-activating) for both the pet and visible speech bubble so clicking maximized apps or the taskbar keeps the pet cleanly in the foreground layer.
+
 ## [1.1.0] - 2026-12-02
 
 ### Improved
