@@ -73,6 +73,21 @@ public static partial class CharacterPackValidator
             return new ValidationResult(false, errors, null);
         }
 
+        if (manifest.Specials is { Count: > 0 })
+        {
+            foreach (string specialKey in manifest.Specials)
+            {
+                if (string.IsNullOrWhiteSpace(specialKey))
+                {
+                    errors.Add("Special animation key in 'specials' cannot be empty.");
+                }
+                else if (!manifest.Animations.ContainsKey(specialKey))
+                {
+                    errors.Add($"Special animation '{specialKey}' is listed in 'specials' but missing from animations.");
+                }
+            }
+        }
+
         string fullRoot = Path.GetFullPath(packRootDirectory);
         string? resolvedPreview = null;
         if (!string.IsNullOrWhiteSpace(manifest.Preview))
@@ -106,6 +121,18 @@ public static partial class CharacterPackValidator
             if (clip.Row < 0 || clip.ColStart < 0)
             {
                 errors.Add($"Animation '{key}' row/colStart cannot be negative.");
+            }
+
+            if (clip.FrameDurationsMs is { Count: > 0 })
+            {
+                if (clip.FrameDurationsMs.Count != clip.Frames)
+                {
+                    errors.Add($"Animation '{key}' frameDurationsMs count ({clip.FrameDurationsMs.Count}) must match frames ({clip.Frames}).");
+                }
+                else if (clip.FrameDurationsMs.Any(static ms => ms < 10 || ms > 10000))
+                {
+                    errors.Add($"Animation '{key}' frameDurationsMs entries must be between 10 and 10000 ms.");
+                }
             }
 
             if (!TryResolveConfinedPath(fullRoot, clip.Sheet, out string? resolvedSheet))

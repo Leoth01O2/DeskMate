@@ -82,16 +82,40 @@ public sealed class DialogueEngine
             {
                 DialogueCategory.Greet => hour switch
                 {
-                    >= 5 and < 12 => ["Good morning! Let's have a productive day.", "Morning! Coffee ready yet?"],
-                    >= 12 and < 18 => ["Good afternoon! Keeping things smooth here.", "Hey! Hope your afternoon is going great."],
-                    _ => ["Good evening! Don't forget to rest your eyes.", "Night owl mode activated~"]
+                    >= 5 and < 12 => ["Morning! Coffee first, conquer the world second.", "New day, zero lag. Let's cook!"],
+                    >= 12 and < 18 => ["Afternoon check-in! Still lock-in mode?", "Vibe check: staying hydrated and main-character ready?"],
+                    _ => ["Night owl shift activated~ Don't fry your eyes!", "Late-night grind? Respect, just don't skip sleep!"]
                 },
-                DialogueCategory.Click => ["Yep, I'm right here!", "Need a quick break or just saying hi?", "Hehe, that tickles!"],
-                DialogueCategory.Pet => ["Purr~ That feels super relaxing!", "Yay! Energy +10!", "More head pats please~"],
-                DialogueCategory.Drag => ["Whoa, flying mode!", "Careful where you drop me~", "Wheee!"],
-                DialogueCategory.Idle => ["Everything looks calm and quiet...", "Just vibing on your taskbar.", "Remember to relax your shoulders!"],
-                DialogueCategory.BreakReminder => [$"You've focused for {breakMinutes} min! Stand up, stretch, and grab some water."],
-                _ => ["Hi!"]
+                DialogueCategory.Click =>
+                [
+                    "Yep, main character on duty!",
+                    "Ping 1ms — called and delivered!",
+                    "Careful, poking too much unlocks my secret trick~",
+                    "Double-click me for a real plot twist!"
+                ],
+                DialogueCategory.Pet =>
+                [
+                    "Mood +999! Lowkey needed that~",
+                    "Other pets could never match this vibe.",
+                    "Battery recharged to 100%, let's roll!",
+                    "Peak head-pat accuracy, 10/10!"
+                ],
+                DialogueCategory.Drag =>
+                [
+                    "Whoa—unscheduled airtime!",
+                    "Careful, I'm too cool to drop casually~",
+                    "Fast-travel unlocked!",
+                    "Easy on the grip, VIP cargo here!"
+                ],
+                DialogueCategory.Idle =>
+                [
+                    "Zero thoughts, just vibing on your taskbar.",
+                    "Other apps shy away when I'm on screen~",
+                    "Deadline chasing you? Call it cardio and stretch!",
+                    "Just standing here looking effortlessly cool."
+                ],
+                DialogueCategory.BreakReminder => [$"Focus streak: {breakMinutes} min! Stand up, stretch, and hydrate before overheating!"],
+                _ => ["Hey!"]
             };
         }
 
@@ -99,16 +123,40 @@ public sealed class DialogueEngine
         {
             DialogueCategory.Greet => hour switch
             {
-                >= 5 and < 12 => ["Chào buổi sáng! Chúc bạn làm việc thật mượt nhé.", "Sáng rồi! Cố lên nào~"],
-                >= 12 and < 18 => ["Chào buổi chiều! Mình vẫn ở đây đồng hành cùng bạn.", "Chiều vui vẻ nha!"],
-                _ => ["Chào buổi tối! Nhớ bảo vệ mắt nhé.", "Làm tối nhớ uống đủ nước nha~"]
+                >= 5 and < 12 => ["Chào buổi sáng! Cà phê chưa hay chạy bằng đam mê?", "Lên đồ rồi, nay cùng nhau gánh team mượt mà nha!"],
+                >= 12 and < 18 => ["Chiều rồi đó! Pin bạn còn bao nhiêu phần trăm?", "Có mình canh màn hình, bạn cứ yên tâm mà flex trình!"],
+                _ => ["Ca đêm lên sóng~ Nhớ giữ mắt kẻo mai thành gấu trúc nha!", "Khuya rồi mà vẫn cày hả? Nể thực sự, nhớ uống ngụm nước đó!"]
             },
-            DialogueCategory.Click => ["Có mình đây!", "Gọi mình có chuyện gì thế?", "Hihi, nhột đó nha!"],
-            DialogueCategory.Pet => ["Thích quá đi mất~", "Xoa đầu nữa đi nào!", "Hồi phục 100% năng lượng!"],
-            DialogueCategory.Drag => ["Á á, mình đang bay nè!", "Thả nhẹ tay thôi nha~", "Vùuu!"],
-            DialogueCategory.Idle => ["Mọi thứ chạy êm ru luôn~", "Đang chill trên thanh taskbar đây.", "Thả lỏng vai một chút nhé!"],
-            DialogueCategory.BreakReminder => [$"Bạn đã tập trung {breakMinutes} phút rồi! Đứng dậy vươn vai và uống ngụm nước nhé."],
-            _ => ["Xin chào!"]
+            DialogueCategory.Click =>
+            [
+                "Alo, có mặt liền — gọi gì thế?",
+                "Ấn nhẹ thôi, xịn quá chạm vào là dính vibe đó nha!",
+                "Thử double-click đi, cho xem chiêu đỉnh nè!",
+                "Đừng nhìn chằm chằm nữa, ngại á... à mà cứ nhìn đi!"
+            ],
+            DialogueCategory.Pet =>
+            [
+                "Ủa tự nhiên thấy yêu đời ngang luôn á~",
+                "Đỉnh nóc kịch trần! Nạp đầy 100% mana rồi!",
+                "Xoa thế này dễ nghiện lắm nha~",
+                "Thằng khác ngại lại gần, tại.. ngán vibe của tụi mình đó!"
+            ],
+            DialogueCategory.Drag =>
+            [
+                "Á á, mở chế độ bay không cần cánh!",
+                "Nhẹ tay thôi sếp ơi, hàng hiếm dễ dỗi đó~",
+                "Định thả mình đi đâu thế? Hạ cánh ngầu liền nè!",
+                "Tốc biến xuyên màn hình luôn!"
+            ],
+            DialogueCategory.Idle =>
+            [
+                "Thằng khác ngại tán em, tại.. ngán anh.",
+                "Không làm gì cả nhưng vẫn thấy bản thân rất chill.",
+                "Deadline dí thì chạy, chứ thần thái vẫn phải sang!",
+                "Tín hiệu vũ trụ nhắc bạn thả lỏng vai một xíu đó~"
+            ],
+            DialogueCategory.BreakReminder => [$"Tập trung {breakMinutes} phút rồi bạn ơi! Đứng dậy vươn vai làm ngụm nước kẻo sập nguồn nha!"],
+            _ => ["Hello bạn hiền!"]
         };
     }
 }

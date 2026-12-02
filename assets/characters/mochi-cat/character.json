@@ -4,8 +4,8 @@
   "name": "Mochi",
   "author": "DeskMate Team",
   "version": "1.0.0",
-  "descriptionVi": "Mèo tam thể cel-shaded dễ thương, mượt mà trên mọi nền màn hình.",
-  "descriptionEn": "Cute cel-shaded calico cat with smooth expressions and lively animations.",
+  "descriptionVi": "Mèo tam thể hệ chill — biết vươn vai, trèo màn hình và nhắc uống nước chuẩn bài.",
+  "descriptionEn": "Trendy cel-shaded calico cat that loafs, climbs edges, and keeps your focus healthy.",
   "renderHint": "smooth",
   "frameWidth": 256,
   "frameHeight": 256,
@@ -57,8 +57,8 @@
       "row": 4,
       "colStart": 0,
       "frames": 14,
-      "fps": 24,
-      "loop": false,
+      "fps": 18,
+      "loop": true,
       "allowFlipX": true
     },
     "surprised": {
@@ -93,8 +93,8 @@
       "row": 8,
       "colStart": 0,
       "frames": 16,
-      "fps": 28,
-      "loop": false,
+      "fps": 20,
+      "loop": true,
       "allowFlipX": true
     },
     "wave": {
@@ -119,54 +119,59 @@
   "dialogues": {
     "vi": {
       "greet": [
-        "Meow~ Chào bạn, cùng làm việc thật nhẹ nhàng nhé!",
-        "Mochi đã sẵn sàng đồng hành cùng bạn!"
+        "Meow~ Sẵn sàng gánh team hôm nay chưa bạn hiền?",
+        "Mochi lên ca rồi nha — bật mood làm việc siêu mượt thôi!"
       ],
       "click": [
-        "Meow? Gọi Mochi có gì thế?",
-        "Chuông cổ kêu leng keng~",
-        "Chạm nhẹ thích ghê!"
+        "Gọi Mochi có việc hay tự nhiên nhớ Mochi thế?",
+        "Ủa nhấn nhẹ thôi, đây là mèo hệ VIP không phải chuột máy tính nha~",
+        "Double-click đi rồi biết chiêu của mèo!",
+        "Ping 1ms, có mặt liền!"
       ],
       "pet": [
-        "Purr~ Xoa đầu nữa đi mà~",
-        "Hihi thích quá, hồi 100% năng lượng!"
+        "Purr~ Đúng điểm G của mèo rồi đó, hồi 100% mana luôn!",
+        "Xoa tiếp đi đừng dừng lại, sắp thành chủ nhân xuất sắc rồi~",
+        "Ngoan cỡ này thảo nào ai cũng quý!"
       ],
       "drag": [
-        "Meooo! Mochi đang bay nè!",
-        "Thả nhẹ xuống mép taskbar nha~"
+        "Meooo! Mở khóa dịch chuyển tức thời!",
+        "Nhẹ tay thôi sếp ơi, rơi mất dáng mèo tam thể bây giờ~",
+        "Đang bay ngắm view màn hình đây!"
       ],
       "idle": [
-        "Đang phơi nắng trên thanh taskbar đây...",
-        "Uống một ngụm nước đi bạn ơi~"
+        "Tín hiệu vũ trụ bảo bạn cần nạp một ly trà sữa ngay!",
+        "Deadline thì dài mà... ủa khoan, nay mình cứ chill chút đã~",
+        "Ngồi ngay ngắn phơi nắng ảo trên thanh taskbar đây.",
+        "Không làm gì nhưng thần thái vẫn cứ gọi là 10 điểm!"
       ],
       "breakReminder": [
-        "Meow! Bạn đã tập trung {minutes} phút rồi, đứng dậy vươn vai chút nhé!"
+        "Meow! Focus {minutes} phút rồi sếp ơi — đứng dậy vươn vai làm ngụm nước kẻo đơ người nha!"
       ]
     },
     "en": {
       "greet": [
-        "Meow~ Ready to keep you company today!",
-        "Mochi is here and ready to chill!"
+        "Meow~ Main character energy unlocked! Let's cook today.",
+        "Mochi clocked in — zero lag, pure cozy productivity!"
       ],
       "click": [
-        "Meow? Did you call me?",
-        "*jingle* That tickles!",
-        "Hi friend!"
+        "Did you ping me or just miss my face?",
+        "*jingle* Easy there, VIP cat not a gaming mouse~",
+        "Double-click me for an instant serotonergic trick!"
       ],
       "pet": [
-        "Purr~ Head pats are the best!",
-        "Energy restored to 100%!"
+        "Purr~ Immaculate head-pat technique, mana full!",
+        "Mood +999, keep 'em coming~"
       ],
       "drag": [
-        "Meooo! I'm flying!",
-        "Put me down gently please~"
+        "Meooo! Fast-travel unlocked!",
+        "Handle with care, certified good kitty on board~"
       ],
       "idle": [
-        "Just loafing comfortably on your taskbar...",
-        "Don't forget a sip of water!"
+        "Just loafing rent-free on your taskbar.",
+        "No thoughts, just vibes and hydration reminders."
       ],
       "breakReminder": [
-        "Meow! You've worked for {minutes} min — stretch and grab some water!"
+        "Meow! {minutes} min deep work streak — stretch, blink, and sip some water!"
       ]
     }
   }

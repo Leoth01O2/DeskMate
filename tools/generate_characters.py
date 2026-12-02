@@ -1110,8 +1110,8 @@ def render_stickman_frame(state: str, idx: int, total: int) -> Image.Image:
     ed = ImageDraw.Draw(canvas)
     if state == "sleep":
         z_drift = (idx % total) * 12
-        draw_zzz(ed, cx + 80, gy - 220 - z_drift, 32, (112, 148, 232, 235), 9)
-        draw_zzz(ed, cx + 124, gy - 262 - z_drift, 22, (112, 148, 232, 185), 7)
+        draw_zzz(ed, cx - 196, gy - 216 - z_drift, 32, (112, 148, 232, 235), 9)
+        draw_zzz(ed, cx - 154, gy - 258 - z_drift, 22, (112, 148, 232, 185), 7)
     elif state == "surprised":
         draw_bang(ed, cx + 108, gy - 415, 86, (238, 68, 78, 255))
 
@@ -1127,14 +1127,167 @@ CLIP_SPECS = [
     ("walk", 1, 16, 24, True),
     ("sit", 2, 8, 10, True),
     ("sleep", 3, 8, 6, True),
-    ("happy", 4, 14, 24, False),
+    ("happy", 4, 14, 18, True),
     ("surprised", 5, 8, 20, False),
     ("drag", 6, 12, 20, True),
     ("fall", 7, 8, 20, True),
-    ("action", 8, 16, 28, False),
+    ("action", 8, 16, 20, True),
     ("wave", 9, 12, 18, True),
     ("climb", 10, 12, 18, True),
 ]
+
+
+def _rot_pt(origin: tuple[float, float], dx: float, dy: float, angle_rad: float) -> tuple[float, float]:
+    c = math.cos(angle_rad)
+    s = math.sin(angle_rad)
+    return (origin[0] + dx * c - dy * s, origin[1] + dx * s + dy * c)
+
+
+def render_stickman_extra_special(state: str, idx: int, total: int) -> Image.Image:
+    """Renders additional Shadow stickman special animations (4x supersampled -> CELLxCELL)."""
+    phase = (idx / max(1, total)) * math.tau
+    cx, gy = CENTER_X, GROUND_Y
+
+    canvas = Image.new("RGBA", (HI, HI), (0, 0, 0, 0))
+    bg = ImageDraw.Draw(canvas)
+    fg = Image.new("RGBA", (HI, HI), (0, 0, 0, 0))
+    d = ImageDraw.Draw(fg)
+
+    if state == "special_cards":
+        bob = math.sin(phase) * 18.0
+        hip = (cx - 10, gy - 285 + bob)
+        torso = (-14.0, -186.0)
+        head_r = 66.0
+
+        l_knee = (hip[0] - 88, hip[1] + 84)
+        l_foot = (hip[0] - 58, hip[1] + 206)
+        r_knee = (hip[0] + 62, hip[1] + 114)
+        r_foot = (hip[0] + 116, hip[1] + 228)
+
+        sh = (hip[0] + torso[0], hip[1] + torso[1])
+        l_elbow = (sh[0] - 110, sh[1] - 14 + math.sin(phase) * 14)
+        l_hand = (sh[0] - 196, sh[1] - 72 + math.sin(phase) * 18)
+        r_elbow = (sh[0] + 124, sh[1] - 6 + math.cos(phase) * 14)
+        r_hand = (sh[0] + 216, sh[1] - 58 + math.cos(phase) * 18)
+
+        draw_ground_shadow(bg, cx, gy, 118, 22, 50)
+        draw_ink_wisp(d, quad_bezier((sh[0] - 8, sh[1] + 40), (cx - 148, gy - 545), (cx - 218, gy - 625 - bob * 0.6)), [28, 16, 4])
+        draw_ink_wisp(d, quad_bezier((sh[0] + 18, sh[1] + 44), (cx + 148, gy - 525), (cx + 215, gy - 615 + bob * 0.6)), [26, 15, 4])
+
+        # Draw back-half orbiting cards behind Shadow's body for natural 3D orbit depth
+        suits = ["spade", "heart", "diamond", "club", "spade"]
+        back_cards = []
+        front_cards = []
+        for c_i, suit in enumerate(suits):
+            ang = phase + (c_i * math.tau / len(suits))
+            ox = cx + math.cos(ang) * 290.0
+            oy = gy - 345.0 + math.sin(ang) * 125.0
+            tilt = math.cos(ang) * 20.0 + (c_i - 2) * 4.0
+            scale = 0.72 + 0.16 * (0.5 + 0.5 * math.sin(ang))
+            (back_cards if math.sin(ang) < 0 else front_cards).append((ox, oy, tilt, suit, scale))
+
+        for ox, oy, tilt, suit, scale in back_cards:
+            draw_playing_card(fg, ox, oy, tilt, suit, scale)
+
+        draw_ink_stickman_rig(
+            d, hip, torso, head_r,
+            l_knee, l_foot, r_knee, r_foot,
+            l_elbow, l_hand, r_elbow, r_hand,
+            spread_l_hand=True, spread_r_hand=True,
+        )
+
+        for ox, oy, tilt, suit, scale in front_cards:
+            draw_playing_card(fg, ox, oy, tilt, suit, scale)
+
+        rim = apply_sticker_rim(fg, 8)
+        canvas = Image.alpha_composite(canvas, rim)
+        return canvas.resize((CELL, CELL), Image.Resampling.LANCZOS)
+
+    if state == "special_zen":
+        bob = math.sin(phase) * 16.0
+        hip = (cx, gy - 245 + bob)
+        torso = (0.0, -182.0)
+        head_r = 66.0
+
+        l_knee = (cx - 134, hip[1] + 22)
+        l_foot = (cx + 12, hip[1] + 58)
+        r_knee = (cx + 134, hip[1] + 22)
+        r_foot = (cx - 12, hip[1] + 78)
+
+        sh = (hip[0], hip[1] + torso[1])
+        l_elbow = (sh[0] - 102, sh[1] + 74)
+        l_hand = (cx - 122, hip[1] - 4 + bob * 0.25)
+        r_elbow = (sh[0] + 102, sh[1] + 74)
+        r_hand = (cx + 122, hip[1] - 4 + bob * 0.25)
+
+        draw_ground_shadow(bg, cx, gy, 134, 24, 52)
+        for sgn in (-1.0, 1.0):
+            wave_x = math.sin(phase + sgn) * 26.0
+            draw_ink_wisp(
+                d,
+                quad_bezier(
+                    (cx + sgn * 28, sh[1] + 28),
+                    (cx + sgn * 162 + wave_x, gy - 470),
+                    (cx + sgn * 138 - wave_x, gy - 620 + bob * 0.5),
+                ),
+                [24, 14, 4],
+            )
+
+        draw_ink_stickman_rig(
+            d, hip, torso, head_r,
+            l_knee, l_foot, r_knee, r_foot,
+            l_elbow, l_hand, r_elbow, r_hand,
+            spread_l_hand=True, spread_r_hand=True,
+        )
+
+        draw_playing_card(fg, l_hand[0] - 28, l_hand[1] - 118 - math.sin(phase) * 10, -14 + math.sin(phase) * 6, "diamond", 0.72)
+        draw_playing_card(fg, r_hand[0] + 28, r_hand[1] - 118 + math.sin(phase) * 10, 14 - math.sin(phase) * 6, "spade", 0.72)
+
+        rim = apply_sticker_rim(fg, 8)
+        canvas = Image.alpha_composite(canvas, rim)
+        ed = ImageDraw.Draw(canvas)
+        sp_col = (248, 212, 92, 235)
+        draw_sparkle(ed, cx - 210, gy - 540 + math.sin(phase) * 16, 18 + 6 * math.sin(phase * 2), sp_col)
+        draw_sparkle(ed, cx + 214, gy - 520 - math.sin(phase) * 16, 16 + 6 * math.cos(phase * 2), sp_col)
+        return canvas.resize((CELL, CELL), Image.Resampling.LANCZOS)
+
+    arc = 0.5 - 0.5 * math.cos(phase)
+    rot = phase
+    hip = (cx + math.sin(phase) * 28.0, gy - 170.0 - arc * 260.0)
+    torso = _rot_pt((0.0, 0.0), 0.0, -172.0, rot)
+    head_r = 62.0
+
+    l_knee = _rot_pt(hip, -44.0, 72.0, rot)
+    l_foot = _rot_pt(hip, -98.0, 128.0, rot)
+    r_knee = _rot_pt(hip, 68.0, 42.0, rot)
+    r_foot = _rot_pt(hip, 22.0, 120.0, rot)
+
+    l_elbow = _rot_pt(hip, -108.0, -110.0, rot)
+    l_hand = _rot_pt(hip, -182.0, -56.0, rot)
+    r_elbow = _rot_pt(hip, 110.0, -135.0, rot)
+    r_hand = _rot_pt(hip, 180.0, -82.0, rot)
+
+    shadow_rx = 128 - int(48 * arc)
+    draw_ground_shadow(bg, cx, gy, shadow_rx, 20, max(26, int(60 - 28 * arc)))
+
+    arc_ang1 = rot - 0.85
+    arc_ang2 = rot - 0.45
+    arc_r = 215.0
+    p_start = (hip[0] + math.sin(arc_ang1) * arc_r, hip[1] - math.cos(arc_ang1) * arc_r)
+    p_mid = (hip[0] + math.sin(arc_ang2) * (arc_r + 20), hip[1] - math.cos(arc_ang2) * (arc_r + 20))
+    p_end = (hip[0] + math.sin(rot) * (arc_r - 10), hip[1] - math.cos(rot) * (arc_r - 10))
+    draw_ink_wisp(d, quad_bezier(p_end, p_mid, p_start), [22, 12, 2])
+
+    draw_ink_stickman_rig(
+        d, hip, torso, head_r,
+        l_knee, l_foot, r_knee, r_foot,
+        l_elbow, l_hand, r_elbow, r_hand,
+        spread_l_hand=True, spread_r_hand=True,
+    )
+
+    rim = apply_sticker_rim(fg, 8)
+    canvas = Image.alpha_composite(canvas, rim)
+    return canvas.resize((CELL, CELL), Image.Resampling.LANCZOS)
 
 
 def build_character_pack(
@@ -1202,6 +1355,45 @@ def build_character_pack(
     print(f"Generated pack: {char_id} ({COLS * CELL}x{ROWS * CELL})")
 
 
+def append_extra_clips_to_pack(
+    char_id: str,
+    renderer: Callable[[str, int, int], Image.Image],
+    extra_specs: list[tuple[str, int, int, bool]],
+    specials: list[str],
+):
+    """Appends extra animation rows (e.g. multiple specials) onto an existing character pack."""
+    pack_dir = CHARS_DIR / char_id
+    sheet_path = pack_dir / "sheet.png"
+    manifest_path = pack_dir / "character.json"
+
+    base_sheet = Image.open(sheet_path).convert("RGBA")
+    total_rows = ROWS + len(extra_specs)
+    expanded = Image.new("RGBA", (COLS * CELL, total_rows * CELL), (0, 0, 0, 0))
+    expanded.alpha_composite(base_sheet, (0, 0))
+
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for offset, (state, frames, fps, loop) in enumerate(extra_specs):
+        row = ROWS + offset
+        for col in range(frames):
+            frame_img = renderer(state, col, frames)
+            cell = frame_img if frame_img.size == (CELL, CELL) else frame_img.resize((CELL, CELL), Image.Resampling.LANCZOS)
+            expanded.alpha_composite(cell, (col * CELL, row * CELL))
+        manifest["animations"][state] = {
+            "sheet": "sheet.png",
+            "row": row,
+            "colStart": 0,
+            "frames": frames,
+            "fps": fps,
+            "loop": loop,
+            "allowFlipX": True,
+        }
+
+    manifest["specials"] = specials
+    expanded.save(sheet_path, format="PNG", optimize=True)
+    manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Extended pack: {char_id} ({COLS * CELL}x{total_rows * CELL}, +{len(extra_specs)} special clips)")
+
+
 def build_app_icon():
     APP_ICON_PATH.parent.mkdir(parents=True, exist_ok=True)
     # Render a sleek rounded badge featuring Mochi's face
@@ -1222,25 +1414,62 @@ def main():
     build_character_pack(
         char_id="mochi-cat",
         name="Mochi",
-        desc_vi="Mèo tam thể cel-shaded dễ thương, mượt mà trên mọi nền màn hình.",
-        desc_en="Cute cel-shaded calico cat with smooth expressions and lively animations.",
+        desc_vi="Mèo tam thể hệ chill — biết vươn vai, trèo màn hình và nhắc uống nước chuẩn bài.",
+        desc_en="Trendy cel-shaded calico cat that loafs, climbs edges, and keeps your focus healthy.",
         default_scale=0.62,
         dialogues={
             "vi": {
-                "greet": ["Meow~ Chào bạn, cùng làm việc thật nhẹ nhàng nhé!", "Mochi đã sẵn sàng đồng hành cùng bạn!"],
-                "click": ["Meow? Gọi Mochi có gì thế?", "Chuông cổ kêu leng keng~", "Chạm nhẹ thích ghê!"],
-                "pet": ["Purr~ Xoa đầu nữa đi mà~", "Hihi thích quá, hồi 100% năng lượng!"],
-                "drag": ["Meooo! Mochi đang bay nè!", "Thả nhẹ xuống mép taskbar nha~"],
-                "idle": ["Đang phơi nắng trên thanh taskbar đây...", "Uống một ngụm nước đi bạn ơi~"],
-                "breakReminder": ["Meow! Bạn đã tập trung {minutes} phút rồi, đứng dậy vươn vai chút nhé!"],
+                "greet": [
+                    "Meow~ Sẵn sàng gánh team hôm nay chưa bạn hiền?",
+                    "Mochi lên ca rồi nha — bật mood làm việc siêu mượt thôi!"
+                ],
+                "click": [
+                    "Gọi Mochi có việc hay tự nhiên nhớ Mochi thế?",
+                    "Ủa nhấn nhẹ thôi, đây là mèo hệ VIP không phải chuột máy tính nha~",
+                    "Double-click đi rồi biết chiêu của mèo!",
+                    "Ping 1ms, có mặt liền!"
+                ],
+                "pet": [
+                    "Purr~ Đúng điểm G của mèo rồi đó, hồi 100% mana luôn!",
+                    "Xoa tiếp đi đừng dừng lại, sắp thành chủ nhân xuất sắc rồi~",
+                    "Ngoan cỡ này thảo nào ai cũng quý!"
+                ],
+                "drag": [
+                    "Meooo! Mở khóa dịch chuyển tức thời!",
+                    "Nhẹ tay thôi sếp ơi, rơi mất dáng mèo tam thể bây giờ~",
+                    "Đang bay ngắm view màn hình đây!"
+                ],
+                "idle": [
+                    "Tín hiệu vũ trụ bảo bạn cần nạp một ly trà sữa ngay!",
+                    "Deadline thì dài mà... ủa khoan, nay mình cứ chill chút đã~",
+                    "Ngồi ngay ngắn phơi nắng ảo trên thanh taskbar đây.",
+                    "Không làm gì nhưng thần thái vẫn cứ gọi là 10 điểm!"
+                ],
+                "breakReminder": ["Meow! Focus {minutes} phút rồi sếp ơi — đứng dậy vươn vai làm ngụm nước kẻo đơ người nha!"],
             },
             "en": {
-                "greet": ["Meow~ Ready to keep you company today!", "Mochi is here and ready to chill!"],
-                "click": ["Meow? Did you call me?", "*jingle* That tickles!", "Hi friend!"],
-                "pet": ["Purr~ Head pats are the best!", "Energy restored to 100%!"],
-                "drag": ["Meooo! I'm flying!", "Put me down gently please~"],
-                "idle": ["Just loafing comfortably on your taskbar...", "Don't forget a sip of water!"],
-                "breakReminder": ["Meow! You've worked for {minutes} min — stretch and grab some water!"],
+                "greet": [
+                    "Meow~ Main character energy unlocked! Let's cook today.",
+                    "Mochi clocked in — zero lag, pure cozy productivity!"
+                ],
+                "click": [
+                    "Did you ping me or just miss my face?",
+                    "*jingle* Easy there, VIP cat not a gaming mouse~",
+                    "Double-click me for an instant serotonergic trick!"
+                ],
+                "pet": [
+                    "Purr~ Immaculate head-pat technique, mana full!",
+                    "Mood +999, keep 'em coming~"
+                ],
+                "drag": [
+                    "Meooo! Fast-travel unlocked!",
+                    "Handle with care, certified good kitty on board~"
+                ],
+                "idle": [
+                    "Just loafing rent-free on your taskbar.",
+                    "No thoughts, just vibes and hydration reminders."
+                ],
+                "breakReminder": ["Meow! {minutes} min deep work streak — stretch, blink, and sip some water!"],
             },
         },
         renderer=render_mochi_frame,
@@ -1249,25 +1478,58 @@ def main():
     build_character_pack(
         char_id="byte-bot",
         name="Byte",
-        desc_vi="Mini AI Bot hiện đại với màn hình LED xanh cyan biểu cảm linh hoạt.",
-        desc_en="Sleek floating AI companion bot with expressive cyan LED visor.",
+        desc_vi="Mini AI Bot hệ công nghệ với màn hình LED xanh cyan biểu cảm mặn mà.",
+        desc_en="Sleek cyberpunk mini AI companion with sharp cyan visor and witty energy.",
         default_scale=0.60,
         dialogues={
             "vi": {
-                "greet": ["Hệ thống Byte trực tuyến! Trạng thái: Siêu nhẹ.", "Xin chào! Mọi tài nguyên đều đang tối ưu."],
-                "click": ["Beep boop! Nhận tín hiệu tương tác.", "Cần mình nhắc nghỉ ngơi không?"],
-                "pet": ["Cảm biến vui vẻ đạt mức tối đa ^ ◡ ^", "Nhiệt độ CPU ổn định, tâm trạng 10/10!"],
-                "drag": ["Đang hiệu chỉnh động cơ phản lực!", "Whoa! Tọa độ đang thay đổi nhanh quá!"],
-                "idle": ["Chế độ tiết kiệm năng lượng đang bật...", "Đang quét không gian làm việc... Sạch sẽ!"],
-                "breakReminder": ["Thông báo từ Byte: Đã {minutes} phút làm việc! Hãy thư giãn mắt 1 phút nhé."],
+                "greet": [
+                    "Byte online! CPU mát rượi, tinh thần sẵn sàng cân mọi deadline!",
+                    "Alo chủ máy! Hệ thống sạch bug, tâm trạng ổn áp 10/10!"
+                ],
+                "click": [
+                    "Beep boop! Nhận tín hiệu với độ trễ 0.1ms!",
+                    "Đừng spam click nữa, máy bạn mượt sẵn rồi mà~",
+                    "Nhấn đúp đi cho Byte bật chế độ biểu diễn nè!"
+                ],
+                "pet": [
+                    "Cảm biến dopamine chạm nóc ^ ◡ ^",
+                    "Tình trạng hệ thống: Hạnh phúc quá mức quy định!",
+                    "Bạn xoa mượt hơn cả 120Hz luôn đó!"
+                ],
+                "drag": [
+                    "Đang bật động cơ phản lực mini! Giữ chặt nha!",
+                    "Whoa! Đổi tọa độ hơi gắt rồi đó bạn ơi!"
+                ],
+                "idle": [
+                    "Đang quét màn hình... Phát hiện chủ máy quá ngầu!",
+                    "0 lỗi code, chỉ hơi thiếu một ly cà phê sữa đá thôi~",
+                    "Chế độ treo máy siêu tiết kiệm RAM đang chạy êm ru..."
+                ],
+                "breakReminder": ["Cảnh báo từ Byte: Đã {minutes} phút combat màn hình! Dừng 1 phút nghỉ mắt kẻo quá nhiệt nha."],
             },
             "en": {
-                "greet": ["Byte online! Running lean and smooth.", "Hello! All desktop modules nominal."],
-                "click": ["Beep boop! Input acknowledged.", "Ready whenever you are!"],
-                "pet": ["Happiness sensors maxed out ^ ◡ ^", "System mood: 10/10!"],
-                "drag": ["Recalibrating hover thrusters!", "Whoa, high-altitude transport detected!"],
-                "idle": ["Low-power idle cruise engaged...", "Monitoring taskbar perimeter... All clear."],
-                "breakReminder": ["Byte alert: {minutes} min elapsed! Rest your eyes and stretch for a minute."],
+                "greet": [
+                    "Byte online! Running lean, cool, and strictly anti-burnout.",
+                    "Boot complete — zero bloat, maximum desk aura."
+                ],
+                "click": [
+                    "Beep boop! Request acknowledged in 0.1ms.",
+                    "Careful, poking too much activates party visor mode~"
+                ],
+                "pet": [
+                    "Dopamine sensors off the charts ^ ◡ ^",
+                    "Smoothness rating: smoother than 120Hz!"
+                ],
+                "drag": [
+                    "Micro-thrusters engaged! Hold steady!",
+                    "Whoa, sudden teleportation detected!"
+                ],
+                "idle": [
+                    "System scan: 0 bugs, slight caffeine deficiency detected.",
+                    "Cruising at featherweight RAM footprint..."
+                ],
+                "breakReminder": ["Byte telemetry: {minutes} min uptime! Unplug your eyes from the screen for 60 seconds."],
             },
         },
         renderer=render_byte_frame,
@@ -1276,28 +1538,76 @@ def main():
     build_character_pack(
         char_id="shadow-stickman",
         name="Shadow",
-        desc_vi="Nhân vật người que đen năng động với viền sáng nổi bật và động tác nhào lộn.",
-        desc_en="Dynamic black stickman with high-contrast sticker rim and acrobatic tricks.",
+        desc_vi="Người que mực đen chuẩn khí chất main anime: tung bài, múa cọ khổng lồ, thiền lơ lửng và nhào lộn.",
+        desc_en="Sleek ink stickman with anime main-character aura: card tricks, giant brush, levitating zen, and parkour flips.",
         default_scale=0.64,
         dialogues={
             "vi": {
-                "greet": ["Chào! Hôm nay xử lý gọn mọi việc chứ?", "Shadow có mặt, sẵn sàng chạy nhảy trên màn hình!"],
-                "click": ["Này, nhột đó nha!", "Xem mình lộn vòng nè, double-click thử đi!"],
-                "pet": ["Tuyệt vời! Sẵn sàng bứt tốc!", "Vỗ vai tiếp sức thế này quá ổn luôn!"],
-                "drag": ["Ối! Đừng xách cổ áo mình chứ!", "Thả ra để mình hạ cánh siêu anh hùng nào!"],
-                "idle": ["Ngồi vắt chân hóng gió xíu...", "Giãn cơ một chút cho đỡ mỏi lưng nhé!"],
-                "breakReminder": ["Ê bạn ơi, {minutes} phút trôi qua rồi! Đứng dậy giãn gân cốt với mình nào!"],
+                "greet": [
+                    "Shadow lên sân khấu rồi đây — nay giải quyết việc gì nhẹ như lông hồng?",
+                    "Lên đồ rồi, nay màn hình này mình bao gọn!"
+                ],
+                "click": [
+                    "Ấn 1 cái gọi lá bài, nhấn đúp xem anh múa chiêu nè!",
+                    "Đừng nhìn lâu thế, ngại á... à mà cứ nhìn tiếp đi!",
+                    "Có việc gì hả? Nói gọn là xong!"
+                ],
+                "pet": [
+                    "Quá hợp vibe! Chuẩn bị bung tuyệt chiêu!",
+                    "Nạp đủ khí chất rồi, để anh diễn cho mà xem~",
+                    "Bắt tay cái lấy hên chạy việc mượt như nhung!"
+                ],
+                "drag": [
+                    "Này! Cẩn thận nhăn áo anh!",
+                    "Thả xuống xem pha tiếp đất chuẩn siêu anh hùng nè!",
+                    "Đang bay lơ lửng như trong phim luôn đó~"
+                ],
+                "idle": [
+                    "Thằng khác ngại tán em, tại.. ngán anh.",
+                    "Deadline có dí thì cứ bình tĩnh... để anh đứng cổ vũ.",
+                    "Đứng yên thôi mà khí chất cũng tự tỏa ra nhẹ nhẹ.",
+                    "Làm một tí lại chill một tí — cân bằng mới ngầu!"
+                ],
+                "breakReminder": ["Ê chiến hữu, {minutes} phút rồi! Đứng dậy vươn vai làm ngụm nước rồi chiến tiếp nhé!"],
             },
             "en": {
-                "greet": ["Hey! Ready to crush today's tasks?", "Shadow reporting for desktop duty!"],
-                "click": ["Hey, that tickles!", "Double-click me to see a backflip!"],
-                "pet": ["Awesome! Feeling pumped!", "Thanks for the boost!"],
-                "drag": ["Whoa! Watch the grip!", "Drop me for a superhero landing!"],
-                "idle": ["Chilling on the taskbar edge...", "Remember to un-hunch your shoulders!"],
-                "breakReminder": ["Hey! {minutes} min passed — stand up and stretch with me!"],
+                "greet": [
+                    "Shadow is on deck — let's make today's tasks look easy.",
+                    "Curtains up! Your taskbar is officially my stage."
+                ],
+                "click": [
+                    "Single tap for cards, double-tap for the full ink combo!",
+                    "Hey, admiring the main character aura?",
+                    "What's the move? I'm ready!"
+                ],
+                "pet": [
+                    "Vibe synced! Ready to drop a signature move!",
+                    "Respect! Aura meter just hit 100%!"
+                ],
+                "drag": [
+                    "Easy! Watch the collar!",
+                    "Drop me high — watch this superhero landing!"
+                ],
+                "idle": [
+                    "Other guys shy away from you, cuz they can't handle me~",
+                    "Stay calm, stay clean, let the ink do the talking.",
+                    "Effortlessly hovering between focus and pure chill."
+                ],
+                "breakReminder": ["Yo! {minutes} min down — stand up, stretch out, and hydrate like a pro!"],
             },
         },
         renderer=render_stickman_frame,
+    )
+
+    append_extra_clips_to_pack(
+        char_id="shadow-stickman",
+        renderer=render_stickman_extra_special,
+        extra_specs=[
+            ("special_cards", 16, 18, True),
+            ("special_zen", 16, 16, True),
+            ("special_flip", 16, 22, True),
+        ],
+        specials=["action", "special_cards", "special_zen", "special_flip"],
     )
 
     build_app_icon()

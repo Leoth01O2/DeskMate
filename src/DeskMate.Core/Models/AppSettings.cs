@@ -9,7 +9,7 @@ public sealed class AppSettings
 {
     /// <summary>Settings schema version for future migrations.</summary>
     [JsonPropertyName("schemaVersion")]
-    public int SchemaVersion { get; set; } = 3;
+    public int SchemaVersion { get; set; } = 4;
 
     /// <summary>Identifier of the active character pack.</summary>
     [JsonPropertyName("activeCharacterId")]
@@ -95,6 +95,10 @@ public sealed class AppSettings
     [JsonPropertyName("perchOnWindows")]
     public bool PerchOnWindows { get; set; } = true;
 
+    /// <summary>Controls how often the pet plays tricks, climbs, or walks versus sitting and sleeping.</summary>
+    [JsonPropertyName("activityFrequency")]
+    public ActivityFrequency ActivityFrequency { get; set; } = ActivityFrequency.Balanced;
+
     /// <summary>Resolved language enum.</summary>
     [JsonIgnore]
     public AppLanguage Language => string.Equals(LanguageCode, "en", StringComparison.OrdinalIgnoreCase)
@@ -120,6 +124,21 @@ public sealed class AppSettings
             // Keep pet pinned on the top layer by default instead of hiding behind maximized/fullscreen apps.
             HideOnFullscreen = false;
             SchemaVersion = 3;
+        }
+
+        if (SchemaVersion < 4)
+        {
+            SchemaVersion = 4;
+        }
+
+        if (!Enum.IsDefined(MovementMode))
+        {
+            MovementMode = MovementMode.FreeRoam;
+        }
+
+        if (!Enum.IsDefined(ActivityFrequency))
+        {
+            ActivityFrequency = ActivityFrequency.Balanced;
         }
 
         if (string.IsNullOrWhiteSpace(ActiveCharacterId))
@@ -171,6 +190,7 @@ public sealed class AppSettings
         ResetBreakOnSleep = ResetBreakOnSleep,
         AllowIdleActions = AllowIdleActions,
         AllowWallClimb = AllowWallClimb,
-        PerchOnWindows = PerchOnWindows
+        PerchOnWindows = PerchOnWindows,
+        ActivityFrequency = ActivityFrequency
     };
 }

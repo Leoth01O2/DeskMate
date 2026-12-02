@@ -58,6 +58,11 @@ public sealed class PetStateMachine
     /// <summary>True when facing right; false when mirrored left.</summary>
     public bool FacingRight { get; private set; } = true;
 
+    private string? _lastSpecialClipKey;
+
+    /// <summary>Whether the currently active clip permits horizontal mirroring.</summary>
+    public bool CurrentClipAllowsFlipX => _animation.AllowFlipX;
+
     /// <summary>Bottom-center X coordinate in physical screen pixels.</summary>
     public double BottomCenterX => _x;
 
@@ -172,12 +177,13 @@ public sealed class PetStateMachine
                     }
                     else
                     {
-                        EnterState(_random.NextDouble() < 0.45 ? PetState.Sit : PetState.Idle);
+                        EnterPostWalkRestingState();
                     }
                 }
                 else
                 {
                     FacingRight = diff > 0;
+                    _animation.SetClip(_manifest, StateToClipKey(PetState.Walk), "walk");
                     _vx = FacingRight ? speedPx : -speedPx;
                     _x = Math.Clamp(_x + (_vx * dt), minWalkX, maxWalkX);
                 }
@@ -189,14 +195,7 @@ public sealed class PetStateMachine
                 EnsureOnSurfaceIfGravity(monitor, windowPlatforms);
                 if (State == PetState.Sit && _stateTimer >= _stateDuration)
                 {
-                    if (_random.NextDouble() < 0.5)
-                    {
-                        EnterState(PetState.Sleep);
-                    }
-                    else
-                    {
-                        EnterState(PetState.Idle);
-                    }
+                    ChoosePostSitState();
                 }
                 break;
 
@@ -263,7 +262,10 @@ public sealed class PetStateMachine
             case PetState.Action:
             case PetState.Wave:
                 EnsureOnSurfaceIfGravity(monitor, windowPlatforms);
-                if ((_animation.IsOneShotCompleted || _stateTimer >= _stateDuration) && State != PetState.Fall)
+                bool animationDone = _animation.CurrentClipLoops
+                    ? _stateTimer >= _stateDuration
+                    : (_animation.IsOneShotCompleted && _stateTimer >= _stateDuration);
+                if (animationDone && State != PetState.Fall)
                 {
                     EnterState(PetState.Idle);
                 }
@@ -430,7 +432,7 @@ public sealed class PetStateMachine
             return;
         }
 
-        PetState target = _manifest.Animations.ContainsKey("action") ? PetState.Action : PetState.Happy;
+        PetState target = HasSpecialClips ? PetState.Action : PetState.Happy;
         EnterState(target, forceRestart: true);
         InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.Pet));
     }
@@ -529,16 +531,40 @@ public sealed class PetStateMachine
 
     private void ChooseNextAutonomousState(MonitorDescriptor monitor, IReadOnlyList<ScreenRect>? windowPlatforms)
     {
+        bool canSpecial = _settings.AllowIdleActions && HasSpecialClips;
         if (_settings.MovementMode == MovementMode.Pinned)
         {
             double rollPinned = _random.NextDouble();
-            if (_settings.AllowIdleActions && rollPinned < 0.25 && _manifest.Animations.ContainsKey("action"))
+            double specialCutoff = _settings.ActivityFrequency switch
+            {
+                ActivityFrequency.Relaxed => 0.25,
+                ActivityFrequency.Lively => 0.62,
+                _ => 0.45
+            };
+            double sitCutoff = _settings.ActivityFrequency switch
+            {
+                ActivityFrequency.Relaxed => 0.70,
+                ActivityFrequency.Lively => 0.84,
+                _ => 0.75
+            };
+            double sleepCutoff = _settings.ActivityFrequency switch
+            {
+                ActivityFrequency.Relaxed => 0.85,
+                ActivityFrequency.Lively => 0.88,
+                _ => 0.85
+            };
+
+            if (canSpecial && rollPinned < specialCutoff)
             {
                 EnterState(PetState.Action);
             }
-            else if (rollPinned < 0.65)
+            else if (rollPinned < sitCutoff)
             {
                 EnterState(PetState.Sit);
+            }
+            else if (rollPinned < sleepCutoff)
+            {
+                EnterState(PetState.Sleep);
             }
             else
             {
@@ -548,16 +574,38 @@ public sealed class PetStateMachine
         }
 
         double roll = _random.NextDouble();
-        if (roll < 0.50)
+        double walkProb = _settings.ActivityFrequency switch
+        {
+            ActivityFrequency.Relaxed => 0.38,
+            ActivityFrequency.Lively => 0.44,
+            _ => 0.44
+        };
+        double actionProb = canSpecial
+            ? _settings.ActivityFrequency switch
+            {
+                ActivityFrequency.Relaxed => 0.16,
+                ActivityFrequency.Lively => 0.40,
+                _ => 0.30
+            }
+            : 0.0;
+        double sitProb = _settings.ActivityFrequency switch
+        {
+            ActivityFrequency.Relaxed => 0.30,
+            ActivityFrequency.Lively => 0.12,
+            _ => 0.18
+        };
+
+        if (roll < walkProb)
         {
             (double surfLeft, double surfRight, bool isTaskbar) = ResolveSurfaceHorizontalBounds(monitor, windowPlatforms);
             double margin = GetScaledHalfWidth(monitor.DpiScale) + (16.0 * monitor.DpiScale);
             double minX = surfLeft + margin;
             double maxX = Math.Max(minX, surfRight - margin);
             double span = maxX - minX;
+            double climbBias = _settings.ActivityFrequency == ActivityFrequency.Lively ? 0.32 : 0.22;
 
             // Occasionally walk all the way to the screen edge to climb!
-            if (isTaskbar && CanStartWallClimb() && _random.NextDouble() < 0.22 && span > 40)
+            if (isTaskbar && CanStartWallClimb() && _random.NextDouble() < climbBias && span > 40)
             {
                 _walkTargetX = _x > (minX + span * 0.5) ? maxX : minX;
             }
@@ -572,13 +620,13 @@ public sealed class PetStateMachine
 
             EnterState(PetState.Walk);
         }
-        else if (roll < 0.78)
-        {
-            EnterState(PetState.Sit);
-        }
-        else if (_settings.AllowIdleActions && roll < 0.92 && _manifest.Animations.ContainsKey("action"))
+        else if (roll < walkProb + actionProb)
         {
             EnterState(PetState.Action);
+        }
+        else if (roll < walkProb + actionProb + sitProb)
+        {
+            EnterState(PetState.Sit);
         }
         else
         {
@@ -586,47 +634,196 @@ public sealed class PetStateMachine
         }
     }
 
+    private void EnterPostWalkRestingState()
+    {
+        bool canSpecial = _settings.AllowIdleActions && HasSpecialClips;
+        double roll = _random.NextDouble();
+        if (canSpecial && roll < (_settings.ActivityFrequency == ActivityFrequency.Lively ? 0.35 : 0.22))
+        {
+            EnterState(PetState.Action);
+            return;
+        }
+
+        double sitProb = _settings.ActivityFrequency switch
+        {
+            ActivityFrequency.Relaxed => 0.45,
+            ActivityFrequency.Lively => 0.22,
+            _ => 0.32
+        };
+
+        EnterState(roll < (0.22 + sitProb) ? PetState.Sit : PetState.Idle);
+    }
+
+    private void ChoosePostSitState()
+    {
+        bool canSpecial = _settings.AllowIdleActions && HasSpecialClips;
+        double roll = _random.NextDouble();
+        double sleepProb = _settings.ActivityFrequency switch
+        {
+            ActivityFrequency.Relaxed => 0.42,
+            ActivityFrequency.Lively => 0.10,
+            _ => 0.22
+        };
+        double actionProb = canSpecial
+            ? _settings.ActivityFrequency switch
+            {
+                ActivityFrequency.Relaxed => 0.16,
+                ActivityFrequency.Lively => 0.38,
+                _ => 0.26
+            }
+            : 0.0;
+
+        if (roll < sleepProb)
+        {
+            EnterState(PetState.Sleep);
+        }
+        else if (roll < sleepProb + actionProb)
+        {
+            EnterState(PetState.Action);
+        }
+        else
+        {
+            EnterState(PetState.Idle);
+        }
+    }
+
     private void EnterState(PetState newState, bool forceRestart = false)
     {
         State = newState;
         _stateTimer = 0;
+
+        string clipKey = newState == PetState.Action
+            ? SelectNextSpecialClipKey()
+            : StateToClipKey(newState);
+        _animation.SetClip(_manifest, clipKey, "idle", forceRestart);
+
+        double naturalDuration = _animation.CurrentClipNaturalDurationSeconds;
         _stateDuration = newState switch
         {
-            PetState.Idle => 2.5 + (_random.NextDouble() * 3.5),
-            PetState.Sit => 4.0 + (_random.NextDouble() * 5.0),
-            PetState.Sleep => 9.0 + (_random.NextDouble() * 8.0),
-            PetState.Happy => 1.6,
-            PetState.Surprised => 1.1,
-            PetState.Action => 2.4,
-            PetState.Wave => 4.5,
+            PetState.Idle => GetIdleDuration(),
+            PetState.Sit => GetSitDuration(),
+            PetState.Sleep => GetSleepDuration(),
+            PetState.Happy => _animation.CurrentClipLoops
+                ? ComputeLoopDisplayDuration(naturalDuration, 2.2, 3.2, 4.5)
+                : Math.Clamp(naturalDuration, 1.8, 6.0),
+            PetState.Surprised => _animation.CurrentClipLoops
+                ? ComputeLoopDisplayDuration(naturalDuration, 1.1, 1.6, 2.5)
+                : Math.Clamp(naturalDuration, 1.0, 4.0),
+            PetState.Action => _animation.CurrentClipLoops
+                ? ComputeLoopDisplayDuration(naturalDuration, 2.4, 4.4, 4.9)
+                : Math.Clamp(naturalDuration, 1.8, 12.0),
+            PetState.Wave => _animation.CurrentClipLoops
+                ? ComputeLoopDisplayDuration(naturalDuration, 3.5, 4.5, 4.9)
+                : Math.Clamp(naturalDuration, 2.0, 6.0),
             PetState.Climb => 3.0 + (_random.NextDouble() * 2.5),
             _ => 8.0
         };
-
-        string clipKey = StateToClipKey(newState);
-        _animation.SetClip(_manifest, clipKey, "idle", forceRestart);
     }
 
-    private static string StateToClipKey(PetState state) => state switch
+    private double GetIdleDuration() => _settings.ActivityFrequency switch
+    {
+        ActivityFrequency.Relaxed => 3.0 + (_random.NextDouble() * 3.5),
+        ActivityFrequency.Lively => 1.0 + (_random.NextDouble() * 1.4),
+        _ => 1.8 + (_random.NextDouble() * 2.2)
+    };
+
+    private double GetSitDuration() => _settings.ActivityFrequency switch
+    {
+        ActivityFrequency.Relaxed => 4.5 + (_random.NextDouble() * 4.5),
+        ActivityFrequency.Lively => 1.6 + (_random.NextDouble() * 1.8),
+        _ => 2.5 + (_random.NextDouble() * 2.5)
+    };
+
+    private double GetSleepDuration() => _settings.ActivityFrequency switch
+    {
+        ActivityFrequency.Relaxed => 7.0 + (_random.NextDouble() * 6.0),
+        ActivityFrequency.Lively => 3.0 + (_random.NextDouble() * 2.5),
+        _ => 4.5 + (_random.NextDouble() * 3.5)
+    };
+
+    private double ComputeLoopDisplayDuration(double naturalDuration, double minTargetSeconds, double maxTargetSeconds, double hardCapSeconds)
+    {
+        if (naturalDuration <= 0.05)
+        {
+            return minTargetSeconds;
+        }
+
+        if (naturalDuration >= hardCapSeconds)
+        {
+            // Respect user-imported long GIF durations while keeping a reasonable upper bound.
+            return Math.Min(naturalDuration, 12.0);
+        }
+
+        if (naturalDuration >= maxTargetSeconds)
+        {
+            return naturalDuration;
+        }
+
+        double desired = minTargetSeconds + (_random.NextDouble() * (maxTargetSeconds - minTargetSeconds));
+        int loops = Math.Max(1, (int)Math.Round(desired / naturalDuration));
+        double total = loops * naturalDuration;
+        if (total > hardCapSeconds && loops > 1)
+        {
+            loops = Math.Max(1, (int)Math.Floor(hardCapSeconds / naturalDuration));
+            total = loops * naturalDuration;
+        }
+
+        return Math.Clamp(total, naturalDuration, hardCapSeconds);
+    }
+
+    private bool HasSpecialClips => _manifest.GetSpecialClipKeys().Count > 0;
+
+    private string SelectNextSpecialClipKey()
+    {
+        IReadOnlyList<string> specials = _manifest.GetSpecialClipKeys();
+        if (specials.Count == 0)
+        {
+            return "idle";
+        }
+
+        if (specials.Count == 1)
+        {
+            _lastSpecialClipKey = specials[0];
+            return specials[0];
+        }
+
+        List<string> candidates = specials
+            .Where(k => !string.Equals(k, _lastSpecialClipKey, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (candidates.Count == 0)
+        {
+            candidates = specials.ToList();
+        }
+
+        string selected = candidates[_random.NextInt(0, candidates.Count)];
+        _lastSpecialClipKey = selected;
+        return selected;
+    }
+
+    private string StateToClipKey(PetState state) => state switch
     {
         PetState.Idle => "idle",
-        PetState.Walk => "walk",
+        PetState.Walk => !FacingRight && _manifest.Animations.ContainsKey("walkLeft")
+            ? "walkLeft"
+            : (_manifest.Animations.ContainsKey("walk") ? "walk" : "walkLeft"),
         PetState.Sit => "sit",
         PetState.Sleep => "sleep",
         PetState.Happy => "happy",
         PetState.Surprised => "surprised",
         PetState.Drag => "drag",
         PetState.Fall => "fall",
-        PetState.Action => "action",
+        PetState.Action => _manifest.Animations.ContainsKey("action") ? "action" : "idle",
         PetState.Wave => "wave",
-        PetState.Climb => "climb",
+        PetState.Climb => !FacingRight && _manifest.Animations.ContainsKey("climbLeft")
+            ? "climbLeft"
+            : (_manifest.Animations.ContainsKey("climb") ? "climb" : "climbLeft"),
         _ => "idle"
     };
 
     private bool CanStartWallClimb() =>
         _settings.MovementMode == MovementMode.FreeRoam &&
         _settings.AllowWallClimb &&
-        _manifest.Animations.ContainsKey("climb");
+        (_manifest.Animations.ContainsKey("climb") || _manifest.Animations.ContainsKey("climbLeft"));
 
     private void StartWallClimb(bool rightWall, MonitorDescriptor monitor)
     {

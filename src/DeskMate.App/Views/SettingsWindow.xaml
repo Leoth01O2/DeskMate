@@ -193,6 +193,13 @@
               </Grid>
               <Slider x:Name="WalkSpeedSlider" Minimum="30" Maximum="260" TickFrequency="5" IsSnapToTickEnabled="True" ValueChanged="OnBehaviorSliderChanged" Margin="0,0,0,12" />
 
+              <TextBlock x:Name="ActivityFreqLabelText" FontWeight="SemiBold" Margin="0,2,0,6" />
+              <ComboBox x:Name="ActivityFreqCombo" Width="320" HorizontalAlignment="Left" Margin="0,0,0,12" SelectionChanged="OnActivityFrequencyChanged">
+                <ComboBoxItem x:Name="FreqRelaxedItem" Tag="Relaxed" />
+                <ComboBoxItem x:Name="FreqBalancedItem" Tag="Balanced" />
+                <ComboBoxItem x:Name="FreqLivelyItem" Tag="Lively" />
+              </ComboBox>
+
               <CheckBox x:Name="GravityCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
               <CheckBox x:Name="DialoguesCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
               <CheckBox x:Name="IdleActionsCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />

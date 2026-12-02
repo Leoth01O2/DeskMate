@@ -127,14 +127,50 @@ public sealed class PackValidationAndSettingsTests
             // Schema v1/v2 settings migrate smoothly to 60 FPS and always-on-top defaults (HideOnFullscreen = false).
             File.WriteAllText(settingsPath, "{\"schemaVersion\":1,\"maxFps\":30,\"hideOnFullscreen\":true}");
             AppSettings migrated = store.Load();
-            Assert.Equal(3, migrated.SchemaVersion);
+            Assert.Equal(4, migrated.SchemaVersion);
             Assert.Equal(60, migrated.MaxFps);
             Assert.False(migrated.HideOnFullscreen);
+            Assert.Equal(ActivityFrequency.Balanced, migrated.ActivityFrequency);
         }
         finally
         {
             Directory.Delete(tempDir, recursive: true);
         }
+    }
+
+    [Fact]
+    public void AnimationPlayer_SupportsVariableGifFrameDurations_AndValidatorChecksCount()
+    {
+        CharacterManifest manifest = TestFixtures.CreateSampleManifest();
+        manifest.Animations["special_gif"] = new AnimationClipDefinition
+        {
+            Sheet = "sheet.png",
+            Row = 8,
+            Frames = 3,
+            Fps = 10,
+            Loop = true,
+            FrameDurationsMs = [100, 300, 150]
+        };
+
+        AnimationPlayer player = new();
+        player.SetClip(manifest, "special_gif");
+        Assert.Equal(0, player.CurrentFrameIndex);
+
+        player.Advance(0.11); // > 100ms
+        Assert.Equal(1, player.CurrentFrameIndex);
+
+        player.Advance(0.25); // 0.36s total (< 400ms), still frame 1
+        Assert.Equal(1, player.CurrentFrameIndex);
+
+        player.Advance(0.06); // 0.42s total (> 400ms), moves to frame 2
+        Assert.Equal(2, player.CurrentFrameIndex);
+
+        ValidationResult ok = CharacterPackValidator.Validate(manifest, @"C:\Safe\pack");
+        Assert.True(ok.IsValid);
+
+        manifest.Animations["special_gif"].FrameDurationsMs = [100, 200]; // mismatched count (2 vs 3 frames)
+        ValidationResult bad = CharacterPackValidator.Validate(manifest, @"C:\Safe\pack");
+        Assert.False(bad.IsValid);
     }
 
     [Fact]
@@ -154,7 +190,7 @@ public sealed class PackValidationAndSettingsTests
 
         Assert.NotNull(repoRoot);
         string charsDir = Path.Combine(repoRoot!, "assets", "characters");
-        JsonCharacterRepository repo = new(charsDir);
+        JsonCharacterRepository repo = new(charsDir, ReadPngDimensions);
         IReadOnlyList<CharacterPackDescriptor> packs = repo.LoadAll(out IReadOnlyList<string> warnings);
 
         Assert.Empty(warnings);
@@ -167,7 +203,32 @@ public sealed class PackValidationAndSettingsTests
             Assert.True(pack.Manifest.Animations.ContainsKey("idle"));
             Assert.True(pack.Manifest.Animations.ContainsKey("walk"));
             Assert.True(pack.Manifest.Animations.ContainsKey("wave"));
+            Assert.True(pack.Manifest.GetSpecialClipKeys().Count >= 1);
             Assert.True(File.Exists(Path.Combine(pack.RootDirectory, "sheet.png")));
         }
+
+        CharacterPackDescriptor shadow = packs.Single(p => p.Manifest.Id == "shadow-stickman");
+        Assert.True(shadow.Manifest.GetSpecialClipKeys().Count >= 4);
+        Assert.True(shadow.Manifest.Animations["happy"].Loop);
+        Assert.True(shadow.Manifest.Animations["action"].Loop);
+    }
+
+    private static (int Width, int Height)? ReadPngDimensions(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        Span<byte> header = stackalloc byte[24];
+        using FileStream fs = File.OpenRead(path);
+        if (fs.Read(header) < 24)
+        {
+            return null;
+        }
+
+        int width = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header[16..20]);
+        int height = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(header[20..24]);
+        return (width, height);
     }
 }

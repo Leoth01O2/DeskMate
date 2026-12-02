@@ -4,8 +4,8 @@
   "name": "Shadow",
   "author": "DeskMate Team",
   "version": "1.0.0",
-  "descriptionVi": "Nhân vật người que đen năng động với viền sáng nổi bật và động tác nhào lộn.",
-  "descriptionEn": "Dynamic black stickman with high-contrast sticker rim and acrobatic tricks.",
+  "descriptionVi": "Người que mực đen chuẩn khí chất main anime: tung bài, múa cọ khổng lồ, thiền lơ lửng và nhào lộn.",
+  "descriptionEn": "Sleek ink stickman with anime main-character aura: card tricks, giant brush, levitating zen, and parkour flips.",
   "renderHint": "smooth",
   "frameWidth": 256,
   "frameHeight": 256,
@@ -57,8 +57,8 @@
       "row": 4,
       "colStart": 0,
       "frames": 14,
-      "fps": 24,
-      "loop": false,
+      "fps": 18,
+      "loop": true,
       "allowFlipX": true
     },
     "surprised": {
@@ -93,8 +93,8 @@
       "row": 8,
       "colStart": 0,
       "frames": 16,
-      "fps": 28,
-      "loop": false,
+      "fps": 20,
+      "loop": true,
       "allowFlipX": true
     },
     "wave": {
@@ -114,58 +114,98 @@
       "fps": 18,
       "loop": true,
       "allowFlipX": true
+    },
+    "special_cards": {
+      "sheet": "sheet.png",
+      "row": 11,
+      "colStart": 0,
+      "frames": 16,
+      "fps": 18,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "special_zen": {
+      "sheet": "sheet.png",
+      "row": 12,
+      "colStart": 0,
+      "frames": 16,
+      "fps": 16,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "special_flip": {
+      "sheet": "sheet.png",
+      "row": 13,
+      "colStart": 0,
+      "frames": 16,
+      "fps": 22,
+      "loop": true,
+      "allowFlipX": true
     }
   },
   "dialogues": {
     "vi": {
       "greet": [
-        "Chào! Hôm nay xử lý gọn mọi việc chứ?",
-        "Shadow có mặt, sẵn sàng chạy nhảy trên màn hình!"
+        "Shadow lên sân khấu rồi đây — nay giải quyết việc gì nhẹ như lông hồng?",
+        "Lên đồ rồi, nay màn hình này mình bao gọn!"
       ],
       "click": [
-        "Này, nhột đó nha!",
-        "Xem mình lộn vòng nè, double-click thử đi!"
+        "Ấn 1 cái gọi lá bài, nhấn đúp xem anh múa chiêu nè!",
+        "Đừng nhìn lâu thế, ngại á... à mà cứ nhìn tiếp đi!",
+        "Có việc gì hả? Nói gọn là xong!"
       ],
       "pet": [
-        "Tuyệt vời! Sẵn sàng bứt tốc!",
-        "Vỗ vai tiếp sức thế này quá ổn luôn!"
+        "Quá hợp vibe! Chuẩn bị bung tuyệt chiêu!",
+        "Nạp đủ khí chất rồi, để anh diễn cho mà xem~",
+        "Bắt tay cái lấy hên chạy việc mượt như nhung!"
       ],
       "drag": [
-        "Ối! Đừng xách cổ áo mình chứ!",
-        "Thả ra để mình hạ cánh siêu anh hùng nào!"
+        "Này! Cẩn thận nhăn áo anh!",
+        "Thả xuống xem pha tiếp đất chuẩn siêu anh hùng nè!",
+        "Đang bay lơ lửng như trong phim luôn đó~"
       ],
       "idle": [
-        "Ngồi vắt chân hóng gió xíu...",
-        "Giãn cơ một chút cho đỡ mỏi lưng nhé!"
+        "Thằng khác ngại tán em, tại.. ngán anh.",
+        "Deadline có dí thì cứ bình tĩnh... để anh đứng cổ vũ.",
+        "Đứng yên thôi mà khí chất cũng tự tỏa ra nhẹ nhẹ.",
+        "Làm một tí lại chill một tí — cân bằng mới ngầu!"
       ],
       "breakReminder": [
-        "Ê bạn ơi, {minutes} phút trôi qua rồi! Đứng dậy giãn gân cốt với mình nào!"
+        "Ê chiến hữu, {minutes} phút rồi! Đứng dậy vươn vai làm ngụm nước rồi chiến tiếp nhé!"
       ]
     },
     "en": {
       "greet": [
-        "Hey! Ready to crush today's tasks?",
-        "Shadow reporting for desktop duty!"
+        "Shadow is on deck — let's make today's tasks look easy.",
+        "Curtains up! Your taskbar is officially my stage."
       ],
       "click": [
-        "Hey, that tickles!",
-        "Double-click me to see a backflip!"
+        "Single tap for cards, double-tap for the full ink combo!",
+        "Hey, admiring the main character aura?",
+        "What's the move? I'm ready!"
       ],
       "pet": [
-        "Awesome! Feeling pumped!",
-        "Thanks for the boost!"
+        "Vibe synced! Ready to drop a signature move!",
+        "Respect! Aura meter just hit 100%!"
       ],
       "drag": [
-        "Whoa! Watch the grip!",
-        "Drop me for a superhero landing!"
+        "Easy! Watch the collar!",
+        "Drop me high — watch this superhero landing!"
       ],
       "idle": [
-        "Chilling on the taskbar edge...",
-        "Remember to un-hunch your shoulders!"
+        "Other guys shy away from you, cuz they can't handle me~",
+        "Stay calm, stay clean, let the ink do the talking.",
+        "Effortlessly hovering between focus and pure chill."
       ],
       "breakReminder": [
-        "Hey! {minutes} min passed — stand up and stretch with me!"
+        "Yo! {minutes} min down — stand up, stretch out, and hydrate like a pro!"
       ]
     }
-  }
+  },
+  "specials": [
+    "action",
+    "special_cards",
+    "special_zen",
+    "special_flip"
+  ]
 }

@@ -599,7 +599,7 @@ public sealed class PetRuntimeHost : IDisposable
         int frameH = _frameCache.ScaledHeight;
         int left = (int)Math.Round(pose.BottomCenterX - (_activeCharacter.Manifest.Anchor.X * frameW));
         int top = (int)Math.Round(pose.BottomCenterY - (_activeCharacter.Manifest.Anchor.Y * frameH));
-        bool flipX = !pose.FacingRight;
+        bool flipX = !pose.FacingRight && _fsm.CurrentClipAllowsFlipX;
         string frameKey = $"{pose.SheetPath}:{pose.FrameRow}:{pose.FrameColumn}";
 
         bool samePixels = !force &&

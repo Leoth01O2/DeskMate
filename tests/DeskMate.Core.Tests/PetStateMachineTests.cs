@@ -203,4 +203,95 @@ public sealed class PetStateMachineTests
         fsm.Step(0.10, monitor, []);
         Assert.True(fsm.BottomCenterY < yBefore);
     }
+
+    [Fact]
+    public void DoubleClick_CyclesMultipleSpecialClips_WithoutImmediateRepeatAndStaysUnderFiveSeconds()
+    {
+        CharacterManifest manifest = TestFixtures.CreateSampleManifest();
+        manifest.Animations["action"] = new() { Sheet = "sheet.png", Row = 8, Frames = 10, Fps = 10, Loop = true };
+        manifest.Animations["special_cards"] = new() { Sheet = "sheet.png", Row = 9, Frames = 10, Fps = 10, Loop = true };
+        manifest.Specials = ["action", "special_cards"];
+
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        PetStateMachine fsm = new(manifest, new AppSettings(), monitor, new FakeRandomSource { FixedInt = 0 });
+
+        fsm.HandleDoubleClick();
+        Assert.Equal(PetState.Action, fsm.State);
+        string firstClip = fsm.CurrentPose.ClipKey;
+
+        fsm.HandleDoubleClick();
+        Assert.Equal(PetState.Action, fsm.State);
+        string secondClip = fsm.CurrentPose.ClipKey;
+
+        Assert.NotEqual(firstClip, secondClip);
+
+        // Verify the looping special completes naturally before 5.0 seconds.
+        for (int i = 0; i < 100; i++)
+        {
+            fsm.Step(0.05, monitor);
+            if (fsm.State == PetState.Idle)
+            {
+                break;
+            }
+        }
+
+        Assert.Equal(PetState.Idle, fsm.State);
+    }
+
+    [Fact]
+    public void SeparateLeftWalkAndClimbClips_DisableMirrorFlipXWhenMovingLeft()
+    {
+        CharacterManifest manifest = TestFixtures.CreateSampleManifest();
+        manifest.Animations["walkLeft"] = new() { Sheet = "sheet.png", Row = 1, Frames = 6, Fps = 12, Loop = true, AllowFlipX = false };
+        manifest.Animations["climbLeft"] = new() { Sheet = "sheet.png", Row = 10, Frames = 8, Fps = 18, Loop = true, AllowFlipX = false };
+
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        // FixedDouble = 0.0 -> walk target at left margin of taskbar/edge
+        PetStateMachine fsm = new(manifest, new AppSettings(), monitor, new FakeRandomSource { FixedDouble = 0.0 });
+        fsm.SummonToCenter(monitor);
+
+        // Step past Happy/Idle into Walk toward left margin
+        for (int i = 0; i < 120 && fsm.State != PetState.Walk; i++)
+        {
+            fsm.Step(0.05, monitor);
+        }
+
+        Assert.Equal(PetState.Walk, fsm.State);
+        fsm.Step(0.05, monitor);
+        Assert.False(fsm.FacingRight);
+        Assert.Equal("walkLeft", fsm.CurrentPose.ClipKey);
+        Assert.False(fsm.CurrentClipAllowsFlipX);
+
+        // Drag and release on left wall -> climbLeft without AllowFlipX
+        fsm.StartDrag(fsm.BottomCenterX, fsm.BottomCenterY - 20);
+        fsm.UpdateDrag(monitor.WorkArea.Left + 4, 600, 0.05);
+        fsm.EndDrag(monitor, []);
+        Assert.Equal(PetState.Climb, fsm.State);
+        Assert.False(fsm.FacingRight);
+        Assert.Equal("climbLeft", fsm.CurrentPose.ClipKey);
+        Assert.False(fsm.CurrentClipAllowsFlipX);
+    }
+
+    [Fact]
+    public void ActivityFrequency_LivelyChoosesSpecialActionWhileRelaxedRestsMore()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        CharacterManifest manifest = TestFixtures.CreateSampleManifest();
+        // Roll = 0.55 selects Action in Lively/Balanced free roam (< 0.44 + 0.30/0.40), whereas Relaxed enters Sit (< 0.38 + 0.16 + 0.30).
+        FakeRandomSource rng = new() { FixedDouble = 0.55 };
+
+        PetStateMachine lively = new(manifest, new AppSettings { ActivityFrequency = ActivityFrequency.Lively }, monitor, rng);
+        for (int i = 0; i < 60 && lively.State == PetState.Idle; i++)
+        {
+            lively.Step(0.05, monitor);
+        }
+        Assert.Equal(PetState.Action, lively.State);
+
+        PetStateMachine relaxed = new(manifest, new AppSettings { ActivityFrequency = ActivityFrequency.Relaxed }, monitor, rng);
+        for (int i = 0; i < 160 && relaxed.State == PetState.Idle; i++)
+        {
+            relaxed.Step(0.05, monitor);
+        }
+        Assert.Equal(PetState.Sit, relaxed.State);
+    }
 }

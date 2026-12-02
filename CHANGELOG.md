@@ -2,6 +2,23 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.3.0] - 2026-12-02
+
+### Added
+- **Multi-Special Animation Rotation & Variable GIF Timing Core:**
+  - Added `CharacterManifest.Specials` (`specials`) and `AnimationClipDefinition.FrameDurationsMs` (`frameDurationsMs`) so characters can ship multiple special animations rotated randomly without immediate repeats (playing natural loop cadences cleanly under 5 seconds) and accurate variable-delay frame playback.
+  - Added 3 new special animations for Shadow (`shadow-stickman`): `special_cards` (5 orbiting cards + ink wisps), `special_zen` (floating lotus meditation with cards & sparkles), and `special_flip` (360-degree aerial parkour somersault), plus `loop: true` on `happy` and `action`.
+  - Added `walkLeft` and `climbLeft` non-mirrored clip support (`allowFlipX: false`) respected by `PetStateMachine` and `PetRuntimeHost`.
+- **Activity Frequency Selector:**
+  - Added `ActivityFrequency` (`Relaxed`, `Balanced`, `Lively`, migrated under `SchemaVersion = 4`) in *Behavior & Break Reminder* settings to control sleep/rest balance versus roaming, climbing, and special animations.
+- **Modern Trendy Bilingual Dialogues:**
+  - Upgraded offline `vi` and `en` dialogue pools across `DialogueEngine` and all built-in character packs (`mochi-cat`, `byte-bot`, `shadow-stickman`) with fresh, witty lines.
+
+### Fixed
+- **Shadow Sleep `zZ` Placement & Abrupt Action Cutoffs:**
+  - Fixed `draw_zzz` coordinates in `tools/generate_characters.py` so sleeping `zZ` icons float properly above Shadow's head instead of over the feet.
+  - Prevented `happy` and `action` clicks from cutting off after `0.58s` by looping/holding natural clip durations cleanly.
+
 ## [1.2.0] - 2026-12-02
 
 ### Added

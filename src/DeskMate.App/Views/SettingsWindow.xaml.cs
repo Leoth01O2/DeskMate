@@ -119,6 +119,12 @@ public partial class SettingsWindow : Window
             ModeFreeRadio.IsChecked = s.MovementMode == MovementMode.FreeRoam;
             ModePinnedRadio.IsChecked = s.MovementMode == MovementMode.Pinned;
             WalkSpeedSlider.Value = s.WalkSpeedDipPerSec;
+            ActivityFreqCombo.SelectedIndex = s.ActivityFrequency switch
+            {
+                ActivityFrequency.Relaxed => 0,
+                ActivityFrequency.Lively => 2,
+                _ => 1
+            };
             GravityCheck.IsChecked = s.EnableGravity;
             DialoguesCheck.IsChecked = s.EnableDialogues;
             IdleActionsCheck.IsChecked = s.AllowIdleActions;
@@ -179,6 +185,10 @@ public partial class SettingsWindow : Window
         ModeFreeRadio.Content = Localizer.Get(lang, "ModeFreeDesc");
         ModePinnedRadio.Content = Localizer.Get(lang, "ModePinnedDesc");
         WalkSpeedLabelText.Text = Localizer.Get(lang, "WalkSpeedLabel");
+        ActivityFreqLabelText.Text = Localizer.Get(lang, "ActivityFreqLabel");
+        FreqRelaxedItem.Content = Localizer.Get(lang, "ActivityFreqRelaxed");
+        FreqBalancedItem.Content = Localizer.Get(lang, "ActivityFreqBalanced");
+        FreqLivelyItem.Content = Localizer.Get(lang, "ActivityFreqLively");
         GravityCheck.Content = Localizer.Get(lang, "GravityLabel");
         DialoguesCheck.Content = Localizer.Get(lang, "DialoguesLabel");
         IdleActionsCheck.Content = Localizer.Get(lang, "IdleActionsLabel");
@@ -419,6 +429,22 @@ public partial class SettingsWindow : Window
         UpdateSliderLabels();
         double speed = WalkSpeedSlider.Value;
         _host.UpdateSettings(s => s.WalkSpeedDipPerSec = speed);
+    }
+
+    private void OnActivityFrequencyChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressUiEvents || !IsLoaded || ActivityFreqCombo.SelectedItem is not ComboBoxItem item)
+        {
+            return;
+        }
+
+        ActivityFrequency freq = item.Tag?.ToString() switch
+        {
+            "Relaxed" => ActivityFrequency.Relaxed,
+            "Lively" => ActivityFrequency.Lively,
+            _ => ActivityFrequency.Balanced
+        };
+        _host.UpdateSettings(s => s.ActivityFrequency = freq);
     }
 
     private void OnBehaviorToggleChanged(object sender, RoutedEventArgs e)

@@ -52,6 +52,21 @@ public enum MovementMode
 }
 
 /// <summary>
+/// Controls how frequently the pet performs walks, climbs, and special animations versus resting.
+/// </summary>
+public enum ActivityFrequency
+{
+    /// <summary>Balanced cadence of movement, rest, climbing, and special animations.</summary>
+    Balanced = 0,
+
+    /// <summary>Calmer companion that sits and sleeps more often.</summary>
+    Relaxed = 1,
+
+    /// <summary>Playful companion that frequently walks, climbs, and triggers special animations.</summary>
+    Lively = 2
+}
+
+/// <summary>
 /// Interpolation hint when scaling character sprite frames.
 /// </summary>
 public enum RenderHint

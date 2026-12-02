@@ -4,8 +4,8 @@
   "name": "Byte",
   "author": "DeskMate Team",
   "version": "1.0.0",
-  "descriptionVi": "Mini AI Bot hiện đại với màn hình LED xanh cyan biểu cảm linh hoạt.",
-  "descriptionEn": "Sleek floating AI companion bot with expressive cyan LED visor.",
+  "descriptionVi": "Mini AI Bot hệ công nghệ với màn hình LED xanh cyan biểu cảm mặn mà.",
+  "descriptionEn": "Sleek cyberpunk mini AI companion with sharp cyan visor and witty energy.",
   "renderHint": "smooth",
   "frameWidth": 256,
   "frameHeight": 256,
@@ -57,8 +57,8 @@
       "row": 4,
       "colStart": 0,
       "frames": 14,
-      "fps": 24,
-      "loop": false,
+      "fps": 18,
+      "loop": true,
       "allowFlipX": true
     },
     "surprised": {
@@ -93,8 +93,8 @@
       "row": 8,
       "colStart": 0,
       "frames": 16,
-      "fps": 28,
-      "loop": false,
+      "fps": 20,
+      "loop": true,
       "allowFlipX": true
     },
     "wave": {
@@ -119,52 +119,55 @@
   "dialogues": {
     "vi": {
       "greet": [
-        "Hệ thống Byte trực tuyến! Trạng thái: Siêu nhẹ.",
-        "Xin chào! Mọi tài nguyên đều đang tối ưu."
+        "Byte online! CPU mát rượi, tinh thần sẵn sàng cân mọi deadline!",
+        "Alo chủ máy! Hệ thống sạch bug, tâm trạng ổn áp 10/10!"
       ],
       "click": [
-        "Beep boop! Nhận tín hiệu tương tác.",
-        "Cần mình nhắc nghỉ ngơi không?"
+        "Beep boop! Nhận tín hiệu với độ trễ 0.1ms!",
+        "Đừng spam click nữa, máy bạn mượt sẵn rồi mà~",
+        "Nhấn đúp đi cho Byte bật chế độ biểu diễn nè!"
       ],
       "pet": [
-        "Cảm biến vui vẻ đạt mức tối đa ^ ◡ ^",
-        "Nhiệt độ CPU ổn định, tâm trạng 10/10!"
+        "Cảm biến dopamine chạm nóc ^ ◡ ^",
+        "Tình trạng hệ thống: Hạnh phúc quá mức quy định!",
+        "Bạn xoa mượt hơn cả 120Hz luôn đó!"
       ],
       "drag": [
-        "Đang hiệu chỉnh động cơ phản lực!",
-        "Whoa! Tọa độ đang thay đổi nhanh quá!"
+        "Đang bật động cơ phản lực mini! Giữ chặt nha!",
+        "Whoa! Đổi tọa độ hơi gắt rồi đó bạn ơi!"
       ],
       "idle": [
-        "Chế độ tiết kiệm năng lượng đang bật...",
-        "Đang quét không gian làm việc... Sạch sẽ!"
+        "Đang quét màn hình... Phát hiện chủ máy quá ngầu!",
+        "0 lỗi code, chỉ hơi thiếu một ly cà phê sữa đá thôi~",
+        "Chế độ treo máy siêu tiết kiệm RAM đang chạy êm ru..."
       ],
       "breakReminder": [
-        "Thông báo từ Byte: Đã {minutes} phút làm việc! Hãy thư giãn mắt 1 phút nhé."
+        "Cảnh báo từ Byte: Đã {minutes} phút combat màn hình! Dừng 1 phút nghỉ mắt kẻo quá nhiệt nha."
       ]
     },
     "en": {
       "greet": [
-        "Byte online! Running lean and smooth.",
-        "Hello! All desktop modules nominal."
+        "Byte online! Running lean, cool, and strictly anti-burnout.",
+        "Boot complete — zero bloat, maximum desk aura."
       ],
       "click": [
-        "Beep boop! Input acknowledged.",
-        "Ready whenever you are!"
+        "Beep boop! Request acknowledged in 0.1ms.",
+        "Careful, poking too much activates party visor mode~"
       ],
       "pet": [
-        "Happiness sensors maxed out ^ ◡ ^",
-        "System mood: 10/10!"
+        "Dopamine sensors off the charts ^ ◡ ^",
+        "Smoothness rating: smoother than 120Hz!"
       ],
       "drag": [
-        "Recalibrating hover thrusters!",
-        "Whoa, high-altitude transport detected!"
+        "Micro-thrusters engaged! Hold steady!",
+        "Whoa, sudden teleportation detected!"
       ],
       "idle": [
-        "Low-power idle cruise engaged...",
-        "Monitoring taskbar perimeter... All clear."
+        "System scan: 0 bugs, slight caffeine deficiency detected.",
+        "Cruising at featherweight RAM footprint..."
       ],
       "breakReminder": [
-        "Byte alert: {minutes} min elapsed! Rest your eyes and stretch for a minute."
+        "Byte telemetry: {minutes} min uptime! Unplug your eyes from the screen for 60 seconds."
       ]
     }
   }
