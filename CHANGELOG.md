@@ -2,6 +2,12 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.0.2] - 2026-12-02
+
+### Added
+- Added workspace engineering guardrails in `AGENTS.md` enforcing Git release discipline and Windows/WPF/.NET 10 invariants.
+- Added on-demand `.agents/skills/git-release-ci/SKILL.md` runbook for local CI verification, semantic tagging, and GitHub Actions verification.
+
 ## [1.0.1] - 2026-12-02
 
 ### Fixed
