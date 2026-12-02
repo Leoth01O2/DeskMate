@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
 
@@ -28,8 +29,8 @@ jobs:
       - name: Run unit & pack tests
         run: dotnet test DeskMate.sln -c Release --no-build --verbosity normal
 
-      - name: Publish portable build
-        run: dotnet publish src/DeskMate.App/DeskMate.App.csproj -c Release -r win-x64 --self-contained false --no-build -o artifacts/DeskMate-win-x64
+      - name: Publish portable build (win-x64)
+        run: dotnet publish src/DeskMate.App/DeskMate.App.csproj -c Release -r win-x64 --self-contained false -o artifacts/DeskMate-win-x64
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4

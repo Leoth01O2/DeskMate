@@ -7,8 +7,23 @@ namespace DeskMate.App.Localization;
 /// </summary>
 public static class Localizer
 {
-    public static string Get(AppLanguage lang, string key) =>
-        lang == AppLanguage.En ? GetEn(key) : GetVi(key);
+    private static readonly string AppVersionTag = ResolveVersionTag();
+
+    private static string ResolveVersionTag()
+    {
+        Version? v = typeof(Localizer).Assembly.GetName().Version;
+        return v is null ? "v1.0.0" : $"v{v.Major}.{v.Minor}.{v.Build}";
+    }
+
+    public static string Get(AppLanguage lang, string key)
+    {
+        if (key == "FooterNote")
+        {
+            return $"DeskMate {AppVersionTag} • MIT License • 100% Offline";
+        }
+
+        return lang == AppLanguage.En ? GetEn(key) : GetVi(key);
+    }
 
     private static string GetVi(string key) => key switch
     {
