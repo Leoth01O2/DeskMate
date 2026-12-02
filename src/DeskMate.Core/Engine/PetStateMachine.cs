@@ -574,12 +574,15 @@ public sealed class PetStateMachine
         }
 
         double roll = _random.NextDouble();
-        double walkProb = _settings.ActivityFrequency switch
-        {
-            ActivityFrequency.Relaxed => 0.38,
-            ActivityFrequency.Lively => 0.44,
-            _ => 0.44
-        };
+        bool canWalk = _manifest.Animations.ContainsKey("walk") || _manifest.Animations.ContainsKey("walkLeft");
+        double walkProb = canWalk
+            ? _settings.ActivityFrequency switch
+            {
+                ActivityFrequency.Relaxed => 0.38,
+                ActivityFrequency.Lively => 0.44,
+                _ => 0.44
+            }
+            : 0.0;
         double actionProb = canSpecial
             ? _settings.ActivityFrequency switch
             {

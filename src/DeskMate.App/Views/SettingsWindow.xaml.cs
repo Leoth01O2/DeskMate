@@ -51,6 +51,7 @@ public partial class SettingsWindow : Window
 
         SyncControlsFromSettings();
         ApplyLocalization();
+        _previewCache.Clear();
         RebuildCharacterCards();
         RefreshDiagnostics();
         SelectTab(0);
@@ -73,6 +74,7 @@ public partial class SettingsWindow : Window
 
         SyncControlsFromSettings();
         ApplyLocalization();
+        _previewCache.Clear();
         RebuildCharacterCards();
         RefreshDiagnostics();
     }
@@ -176,6 +178,7 @@ public partial class SettingsWindow : Window
 
         CharsHeaderText.Text = Localizer.Get(lang, "CharsHeader");
         CharsDescText.Text = Localizer.Get(lang, "CharsDesc");
+        CreateCharacterBtn.Content = Localizer.Get(lang, "BtnCreateCharacter");
         OpenCharsFolderBtn.Content = Localizer.Get(lang, "BtnOpenCharsFolder");
         ReloadPacksBtn.Content = Localizer.Get(lang, "BtnReloadPacks");
 
@@ -288,6 +291,10 @@ public partial class SettingsWindow : Window
                 ? (string.IsNullOrWhiteSpace(pack.Manifest.DescriptionEn) ? pack.Manifest.DescriptionVi : pack.Manifest.DescriptionEn)
                 : (string.IsNullOrWhiteSpace(pack.Manifest.DescriptionVi) ? pack.Manifest.DescriptionEn : pack.Manifest.DescriptionVi);
 
+            string badge = _host.IsUserCharacterPack(pack)
+                ? Localizer.Get(lang, "BadgeCustom")
+                : Localizer.Get(lang, "BadgeBuiltIn");
+
             info.Children.Add(titleRow);
             info.Children.Add(new TextBlock
             {
@@ -298,7 +305,7 @@ public partial class SettingsWindow : Window
             });
             info.Children.Add(new TextBlock
             {
-                Text = $"v{pack.Manifest.Version} • {pack.Manifest.Author}",
+                Text = $"[{badge}] • v{pack.Manifest.Version} • {pack.Manifest.Author}",
                 FontSize = 11,
                 Foreground = (System.Windows.Media.Brush)FindResource("TextSecondaryBrush")
             });
@@ -306,18 +313,55 @@ public partial class SettingsWindow : Window
             Grid.SetColumn(info, 1);
             grid.Children.Add(info);
 
+            StackPanel btnCol = new()
+            {
+                Orientation = System.Windows.Controls.Orientation.Vertical,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
             System.Windows.Controls.Button actionBtn = new()
             {
                 Content = isActive ? Localizer.Get(lang, "BtnApply") : Localizer.Get(lang, "BtnSelect"),
                 Style = (Style)FindResource(isActive ? "SecondaryButtonStyle" : "PrimaryButtonStyle"),
                 IsEnabled = !isActive,
-                VerticalAlignment = VerticalAlignment.Center,
                 MinWidth = 116
             };
             string id = pack.Manifest.Id;
             actionBtn.Click += (_, _) => _host.SelectCharacter(id);
-            Grid.SetColumn(actionBtn, 2);
-            grid.Children.Add(actionBtn);
+            btnCol.Children.Add(actionBtn);
+
+            StackPanel subActions = new()
+            {
+                Orientation = System.Windows.Controls.Orientation.Horizontal,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+                Margin = new Thickness(0, 6, 0, 0)
+            };
+
+            System.Windows.Controls.Button editBtn = new()
+            {
+                Content = Localizer.Get(lang, "BtnEditCharacter"),
+                Style = (Style)FindResource("SecondaryButtonStyle"),
+                MinWidth = _host.IsUserCharacterPack(pack) ? 56 : 116
+            };
+            editBtn.Click += (_, _) => OpenCharacterEditor(pack);
+            subActions.Children.Add(editBtn);
+
+            if (_host.IsUserCharacterPack(pack))
+            {
+                System.Windows.Controls.Button deleteBtn = new()
+                {
+                    Content = Localizer.Get(lang, "BtnDeleteCharacter"),
+                    Style = (Style)FindResource("SecondaryButtonStyle"),
+                    Margin = new Thickness(4, 0, 0, 0),
+                    MinWidth = 56
+                };
+                deleteBtn.Click += (_, _) => ConfirmDeleteCustomCharacter(pack);
+                subActions.Children.Add(deleteBtn);
+            }
+
+            btnCol.Children.Add(subActions);
+            Grid.SetColumn(btnCol, 2);
+            grid.Children.Add(btnCol);
 
             card.Child = grid;
             CharactersListPanel.Children.Add(card);
@@ -396,6 +440,38 @@ public partial class SettingsWindow : Window
         if (sender is System.Windows.Controls.Button btn && int.TryParse(btn.Tag?.ToString(), out int idx))
         {
             SelectTab(idx);
+        }
+    }
+
+    private void OnCreateCharacterClicked(object sender, RoutedEventArgs e) => OpenCharacterEditor(null);
+
+    private void OpenCharacterEditor(CharacterPackDescriptor? pack)
+    {
+        CharacterEditorWindow editor = new(_host, pack) { Owner = this };
+        if (editor.ShowDialog() == true)
+        {
+            _previewCache.Clear();
+            RebuildCharacterCards();
+            RefreshDiagnostics();
+        }
+    }
+
+    private void ConfirmDeleteCustomCharacter(CharacterPackDescriptor pack)
+    {
+        AppLanguage lang = _host.Settings.Language;
+        string msg = string.Format(
+            System.Globalization.CultureInfo.CurrentCulture,
+            Localizer.Get(lang, "ConfirmDeleteCharBody"),
+            pack.Manifest.Name);
+        if (System.Windows.MessageBox.Show(
+                this,
+                msg,
+                Localizer.Get(lang, "ConfirmDeleteCharTitle"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question) == MessageBoxResult.Yes)
+        {
+            _previewCache.Clear();
+            _host.DeleteCustomCharacterPack(pack.Manifest.Id);
         }
     }
 

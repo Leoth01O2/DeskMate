@@ -294,4 +294,30 @@ public sealed class PetStateMachineTests
         }
         Assert.Equal(PetState.Sit, relaxed.State);
     }
+
+    [Fact]
+    public void IdleOnlyCharacter_NeverSlidesIntoWalkState()
+    {
+        CharacterManifest idleOnly = new()
+        {
+            Id = "idle-only",
+            Name = "Idle Only",
+            Animations = new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["idle"] = new() { Sheet = "sheet.png", Row = 0, Frames = 4, Fps = 8, Loop = true }
+            }
+        };
+
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        PetStateMachine fsm = new(idleOnly, new AppSettings(), monitor, new FakeRandomSource { FixedDouble = 0.05 });
+        double startX = fsm.BottomCenterX;
+
+        for (int i = 0; i < 200; i++)
+        {
+            fsm.Step(0.05, monitor);
+            Assert.NotEqual(PetState.Walk, fsm.State);
+        }
+
+        Assert.Equal(startX, fsm.BottomCenterX);
+    }
 }

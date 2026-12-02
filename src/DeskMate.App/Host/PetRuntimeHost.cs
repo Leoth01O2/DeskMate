@@ -5,6 +5,8 @@ using DeskMate.App.Localization;
 using DeskMate.Core.Engine;
 using DeskMate.Core.Models;
 using DeskMate.Core.Services;
+using DeskMate.Core.Validation;
+using DeskMate.Platform.Windows.Importing;
 using DeskMate.Platform.Windows.Lifecycle;
 using DeskMate.Platform.Windows.Rendering;
 using DeskMate.Platform.Windows.Services;
@@ -184,11 +186,54 @@ public sealed class PetRuntimeHost : IDisposable
         if (!initialLoad)
         {
             _activeCharacter = ResolveActiveCharacter(_settings.ActiveCharacterId);
+            if (!string.Equals(_settings.ActiveCharacterId, _activeCharacter.Manifest.Id, StringComparison.OrdinalIgnoreCase))
+            {
+                _settings.ActiveCharacterId = _activeCharacter.Manifest.Id;
+                SaveSettings();
+            }
+
             _fsm.SetCharacter(_activeCharacter.Manifest);
             RebuildFrameCache();
             PresentCurrentPose(force: true);
             StateOrSettingsChanged?.Invoke();
         }
+    }
+
+    public bool IsUserCharacterPack(CharacterPackDescriptor pack)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        string userRoot = Path.GetFullPath(_userCharsDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        string packRoot = Path.GetFullPath(pack.RootDirectory);
+        return packRoot.StartsWith(userRoot, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public ValidationResult SaveCustomCharacterPack(CustomCharacterPackRequest request, bool selectAfterSave = true)
+    {
+        ValidationResult result = CustomCharacterPackWriter.SavePack(_userCharsDir, request);
+        if (!result.IsValid || result.Descriptor is null)
+        {
+            return result;
+        }
+
+        ReloadCharacterPacks();
+        if (selectAfterSave)
+        {
+            SelectCharacter(result.Descriptor.Manifest.Id);
+        }
+
+        return result;
+    }
+
+    public bool DeleteCustomCharacterPack(string characterId)
+    {
+        bool deleted = CustomCharacterPackWriter.DeleteUserPack(_userCharsDir, characterId);
+        if (!deleted)
+        {
+            return false;
+        }
+
+        ReloadCharacterPacks();
+        return true;
     }
 
     public void SelectCharacter(string characterId)

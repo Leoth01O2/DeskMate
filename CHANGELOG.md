@@ -2,6 +2,25 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.4.0] - 2026-12-02
+
+### Added
+- **In-App Character & Dialogue Studio (`CharacterEditorWindow`):**
+  - Create new characters, edit existing custom packs, or clone/customize built-in characters directly inside the Settings *Character Gallery* (plus safe custom-pack deletion confined to `%AppData%\DeskMate\characters`).
+  - Organizes character animations into the 6 core groups:
+    1. **Move (`walk`):** Toggleable auto-flip or separate Right/Left clips (`walkLeft`).
+    2. **Rest / Idle (`idle` + optional `sit` / `sleep`):** Supports 1 shared rest animation or full split clips.
+    3. **Climb (`climb`):** Optional screen-edge climbing with auto-flip toggle or separate Left/Right (`climbLeft`) clips.
+    4. **Single Click (`happy`):** Click & head-pat reaction.
+    5. **Double Click (`action`):** Custom double-click animation (with option to join random special pool).
+    6. **Special Animations Pool (`special_*`):** Dynamic multi-special list cycled randomly under 5 seconds.
+    - Plus collapsible **Advanced Slots** (`drag`, `fall`, `surprised`, `wave`).
+  - **Built-In Multi-Format Importer (`AnimatedAssetImporter`):**
+    - Decodes **Animated GIFs** (full disposal compositing & exact frame-delay preservation), **multi-file PNG/image sequences** (natural numeric sorting), **PNG Sprite Sheets** (auto horizontal strip detection + interactive grid slice dialog), and static images — auto-normalizing frames to floor-aligned `256×256` atlas PNGs via `CustomCharacterPackWriter`.
+  - **Live Animation Preview & Bilingual Dialogue Editor:**
+    - Real-time preview canvas with FPS/Loop controls and horizontal-flip preview, plus bilingual (`vi` / `en`) line-by-line editors for all 6 dialogue categories with one-click trendy starter templates.
+- Added `tests/DeskMate.Platform.Tests` covering GIF decoding, sprite strip slicing, natural sequence downsampling, and user pack serialization/deletion.
+
 ## [1.3.0] - 2026-12-02
 
 ### Added

@@ -52,6 +52,24 @@ public sealed class DialogueEngine
         return candidate;
     }
 
+    /// <summary>
+    /// Creates a pre-populated starter dialogue set containing DeskMate's trendy default quotes for character creation.
+    /// </summary>
+    public static CharacterDialogueSet CreateStarterDialogueSet(AppLanguage language) => new()
+    {
+        Greet = GetDefaultPool(language, DialogueCategory.Greet, 14, 45).ToList(),
+        Click = GetDefaultPool(language, DialogueCategory.Click, 14, 45).ToList(),
+        Pet = GetDefaultPool(language, DialogueCategory.Pet, 14, 45).ToList(),
+        Drag = GetDefaultPool(language, DialogueCategory.Drag, 14, 45).ToList(),
+        Idle = GetDefaultPool(language, DialogueCategory.Idle, 14, 45).ToList(),
+        BreakReminder =
+        [
+            language == AppLanguage.En
+                ? "Focus streak: {minutes} min! Stand up, stretch, and hydrate before overheating!"
+                : "Tập trung {minutes} phút rồi bạn ơi! Đứng dậy vươn vai làm ngụm nước kẻo sập nguồn nha!"
+        ]
+    };
+
     private static string FormatLine(string template, int breakMinutes) =>
         template.Replace("{minutes}", breakMinutes.ToString(System.Globalization.CultureInfo.InvariantCulture), StringComparison.Ordinal);
 
