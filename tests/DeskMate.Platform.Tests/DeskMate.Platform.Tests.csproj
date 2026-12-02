@@ -23,6 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\DeskMate.App\DeskMate.App.csproj" />
     <ProjectReference Include="..\..\src\DeskMate.Core\DeskMate.Core.csproj" />
     <ProjectReference Include="..\..\src\DeskMate.Platform.Windows\DeskMate.Platform.Windows.csproj" />
   </ItemGroup>

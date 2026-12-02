@@ -89,11 +89,13 @@ public sealed class PetRuntimeHost : IDisposable
     public string LogsDirectory => _logger.LogsDirectory;
     public int MeasuredPresentFps => _measuredPresentFps;
 
-    public PetRuntimeHost(AppLogger logger)
+    public PetRuntimeHost(AppLogger logger, string? appDataDirectoryOverride = null)
     {
         _logger = logger;
 
-        string appDataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskMate");
+        string appDataDir = string.IsNullOrWhiteSpace(appDataDirectoryOverride)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskMate")
+            : appDataDirectoryOverride;
         _settingsStore = new JsonSettingsStore(Path.Combine(appDataDir, "settings.json"));
         _builtInCharsDir = Path.Combine(AppContext.BaseDirectory, "assets", "characters");
         _userCharsDir = Path.Combine(appDataDir, "characters");

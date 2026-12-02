@@ -2,6 +2,13 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.4.1] - 2026-12-02
+
+### Fixed
+- **Character Editor Launch Crash (`InitializeComponent` Event Firing Early):**
+  - Defaulted `_suppressUiEvents = true` before `InitializeComponent()` and added `!IsLoaded` / `!IsInitialized` guards on all `CharacterEditorWindow` event handlers (`OnWalkModeToggled`, `OnClimbModeToggled`, `OnPreviewFlipChanged`, `OnNameBoxChanged`, `OnRenderHintChanged`, `OnScaleChanged`) so XAML default `IsChecked="True"` triggers never call `RebuildAllSlotHosts()` while stack panels are still `null`.
+  - Added defensive error dialog reporting around `SettingsWindow.OpenCharacterEditor` so editor launch exceptions are never silently swallowed.
+
 ## [1.4.0] - 2026-12-02
 
 ### Added

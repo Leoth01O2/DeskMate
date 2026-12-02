@@ -37,7 +37,7 @@ public partial class CharacterEditorWindow : Window
     private int _previewFrameIndex;
     private double _previewElapsedSeconds;
     private bool _idEditedManually;
-    private bool _suppressUiEvents;
+    private bool _suppressUiEvents = true;
 
     /// <summary>Result character ID saved into the user library, if confirmed.</summary>
     public string? SavedCharacterId { get; private set; }
@@ -46,6 +46,7 @@ public partial class CharacterEditorWindow : Window
     {
         _host = host;
         _lang = host.Settings.Language;
+        _suppressUiEvents = true;
 
         InitializeComponent();
         ApplyThemeResources(DwmThemeHelper.IsWindowsDarkMode());
@@ -727,7 +728,7 @@ public partial class CharacterEditorWindow : Window
 
     private void OnWalkModeToggled(object sender, RoutedEventArgs e)
     {
-        if (_suppressUiEvents) return;
+        if (_suppressUiEvents || !IsLoaded) return;
         if (_clips.TryGetValue("walk", out ImportedAnimationClip? walk))
         {
             walk.AllowFlipX = WalkAutoFlipCheck.IsChecked == true;
@@ -737,7 +738,7 @@ public partial class CharacterEditorWindow : Window
 
     private void OnClimbModeToggled(object sender, RoutedEventArgs e)
     {
-        if (_suppressUiEvents) return;
+        if (_suppressUiEvents || !IsLoaded) return;
         if (_clips.TryGetValue("climb", out ImportedAnimationClip? climb))
         {
             climb.AllowFlipX = ClimbAutoFlipCheck.IsChecked == true;
@@ -745,11 +746,15 @@ public partial class CharacterEditorWindow : Window
         RebuildAllSlotHosts();
     }
 
-    private void OnPreviewFlipChanged(object sender, RoutedEventArgs e) => UpdatePreviewVisual();
+    private void OnPreviewFlipChanged(object sender, RoutedEventArgs e)
+    {
+        if (_suppressUiEvents || !IsLoaded) return;
+        UpdatePreviewVisual();
+    }
 
     private void OnNameBoxChanged(object sender, TextChangedEventArgs e)
     {
-        if (_suppressUiEvents || _idEditedManually)
+        if (_suppressUiEvents || !IsLoaded || _idEditedManually)
         {
             return;
         }
@@ -761,7 +766,7 @@ public partial class CharacterEditorWindow : Window
 
     private void OnIdBoxEdited(object sender, TextChangedEventArgs e)
     {
-        if (!_suppressUiEvents)
+        if (!_suppressUiEvents && IsLoaded)
         {
             _idEditedManually = true;
         }
@@ -769,13 +774,14 @@ public partial class CharacterEditorWindow : Window
 
     private void OnRenderHintChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_suppressUiEvents) return;
+        if (_suppressUiEvents || !IsLoaded) return;
         LivePreviewImage.SetValue(RenderOptions.BitmapScalingModeProperty,
             GetSelectedRenderHint() == RenderHint.Pixel ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
     }
 
     private void OnScaleChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
+        if (_suppressUiEvents || !IsInitialized) return;
         if (ScaleValueText is not null)
         {
             ScaleValueText.Text = $"{(int)Math.Round(DefaultScaleSlider.Value * 100)}%";

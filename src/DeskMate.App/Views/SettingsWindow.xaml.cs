@@ -447,12 +447,24 @@ public partial class SettingsWindow : Window
 
     private void OpenCharacterEditor(CharacterPackDescriptor? pack)
     {
-        CharacterEditorWindow editor = new(_host, pack) { Owner = this };
-        if (editor.ShowDialog() == true)
+        try
         {
-            _previewCache.Clear();
-            RebuildCharacterCards();
-            RefreshDiagnostics();
+            CharacterEditorWindow editor = new(_host, pack) { Owner = this };
+            if (editor.ShowDialog() == true)
+            {
+                _previewCache.Clear();
+                RebuildCharacterCards();
+                RefreshDiagnostics();
+            }
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show(
+                this,
+                ex.Message,
+                "DeskMate",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
         }
     }
 
