@@ -1,0 +1,156 @@
+using DeskMate.Core.Engine;
+using DeskMate.Core.Models;
+using DeskMate.Core.Services;
+
+namespace DeskMate.Core.Tests;
+
+internal sealed class FakeRandomSource : IRandomSource
+{
+    public double FixedDouble { get; set; } = 0.25;
+    public int FixedInt { get; set; }
+
+    public double NextDouble() => FixedDouble;
+    public int NextInt(int minInclusive, int maxExclusive) => Math.Clamp(FixedInt, minInclusive, Math.Max(minInclusive, maxExclusive - 1));
+}
+
+internal sealed class FakeClock : IClock
+{
+    public DateTimeOffset LocalNow { get; set; } = new(2026, 12, 2, 10, 0, 0, TimeSpan.FromHours(7));
+}
+
+internal static class TestFixtures
+{
+    public static MonitorDescriptor PrimaryMonitor1080() => new(
+        @"\\.\DISPLAY1",
+        new ScreenRect(0, 0, 1920, 1080),
+        new ScreenRect(0, 0, 1920, 1032),
+        1.0,
+        true);
+
+    public static CharacterManifest CreateSampleManifest(bool includeActionAndWave = true)
+    {
+        CharacterManifest manifest = new()
+        {
+            SchemaVersion = 1,
+            Id = "sample-pet",
+            Name = "Sample Pet",
+            FrameWidth = 256,
+            FrameHeight = 256,
+            DefaultScale = 0.5,
+            Animations = new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["idle"] = new() { Sheet = "sheet.png", Row = 0, Frames = 4, Fps = 6, Loop = true },
+                ["walk"] = new() { Sheet = "sheet.png", Row = 1, Frames = 6, Fps = 12, Loop = true },
+                ["sit"] = new() { Sheet = "sheet.png", Row = 2, Frames = 4, Fps = 4, Loop = true },
+                ["sleep"] = new() { Sheet = "sheet.png", Row = 3, Frames = 4, Fps = 2, Loop = true },
+                ["happy"] = new() { Sheet = "sheet.png", Row = 4, Frames = 4, Fps = 12, Loop = false },
+                ["surprised"] = new() { Sheet = "sheet.png", Row = 5, Frames = 3, Fps = 12, Loop = false },
+                ["drag"] = new() { Sheet = "sheet.png", Row = 6, Frames = 4, Fps = 10, Loop = true },
+                ["fall"] = new() { Sheet = "sheet.png", Row = 7, Frames = 4, Fps = 12, Loop = true }
+            }
+        };
+
+        if (includeActionAndWave)
+        {
+            manifest.Animations["action"] = new() { Sheet = "sheet.png", Row = 8, Frames = 6, Fps = 12, Loop = false };
+            manifest.Animations["wave"] = new() { Sheet = "sheet.png", Row = 9, Frames = 4, Fps = 8, Loop = true };
+        }
+
+        return manifest;
+    }
+}
+
+public sealed class PetStateMachineTests
+{
+    [Fact]
+    public void PinnedMode_NeverTransitionsIntoWalk()
+    {
+        AppSettings settings = new() { MovementMode = MovementMode.Pinned };
+        FakeRandomSource rng = new() { FixedDouble = 0.1 }; // Normally triggers Walk in FreeRoam
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, TestFixtures.PrimaryMonitor1080(), rng);
+
+        double startX = fsm.BottomCenterX;
+        for (int i = 0; i < 200; i++)
+        {
+            fsm.Step(0.05, TestFixtures.PrimaryMonitor1080());
+            Assert.NotEqual(PetState.Walk, fsm.State);
+        }
+
+        Assert.Equal(startX, fsm.BottomCenterX);
+    }
+
+    [Fact]
+    public void DragAndReleaseInAir_FallsWithGravityAndLandsOnWorkAreaBottom()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new() { MovementMode = MovementMode.FreeRoam, EnableGravity = true };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource());
+
+        fsm.StartDrag(fsm.BottomCenterX, fsm.BottomCenterY - 40);
+        Assert.Equal(PetState.Drag, fsm.State);
+
+        fsm.UpdateDrag(500, 300, 0.05);
+        fsm.EndDrag(monitor);
+        Assert.Equal(PetState.Fall, fsm.State);
+
+        bool landed = false;
+        for (int i = 0; i < 120; i++)
+        {
+            fsm.Step(0.05, monitor);
+            if (fsm.State == PetState.Idle)
+            {
+                landed = true;
+                break;
+            }
+        }
+
+        Assert.True(landed);
+        Assert.Equal(PetState.Idle, fsm.State);
+        Assert.Equal(monitor.WorkArea.Bottom, fsm.BottomCenterY);
+    }
+
+    [Fact]
+    public void ClampsHugeDeltaTime_AfterSystemSleep_WithoutTeleportingOutOfBounds()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new() { MovementMode = MovementMode.FreeRoam };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource { FixedDouble = 0.1 });
+
+        // Simulate 2-hour sleep jump on single tick.
+        PetPose pose = fsm.Step(7200.0, monitor);
+        Assert.True(pose.BottomCenterX >= monitor.WorkArea.Left && pose.BottomCenterX <= monitor.WorkArea.Right);
+        Assert.True(pose.BottomCenterY <= monitor.WorkArea.Bottom);
+    }
+
+    [Fact]
+    public void PettingOscillation_TriggersHappyAndPetDialogue()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), new AppSettings(), monitor, new FakeRandomSource());
+        DialogueCategory? fired = null;
+        fsm.InteractionTriggered += e => fired = e.Category;
+
+        fsm.NotifyMouseHoverMove(100);
+        fsm.NotifyMouseHoverMove(130);
+        fsm.NotifyMouseHoverMove(100);
+        fsm.NotifyMouseHoverMove(135);
+        fsm.NotifyMouseHoverMove(95);
+
+        Assert.Equal(PetState.Happy, fsm.State);
+        Assert.Equal(DialogueCategory.Pet, fired);
+    }
+
+    [Fact]
+    public void BreakReminderTrigger_EntersWaveState()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), new AppSettings(), monitor, new FakeRandomSource());
+        bool triggeredBreak = false;
+        fsm.InteractionTriggered += e => triggeredBreak = e.IsBreakReminder;
+
+        fsm.TriggerBreakReminder();
+
+        Assert.Equal(PetState.Wave, fsm.State);
+        Assert.True(triggeredBreak);
+    }
+}

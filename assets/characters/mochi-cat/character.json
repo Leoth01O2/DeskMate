@@ -1,0 +1,164 @@
+{
+  "schemaVersion": 1,
+  "id": "mochi-cat",
+  "name": "Mochi",
+  "author": "DeskMate Team",
+  "version": "1.0.0",
+  "descriptionVi": "Mèo tam thể cel-shaded dễ thương, mượt mà trên mọi nền màn hình.",
+  "descriptionEn": "Cute cel-shaded calico cat with smooth expressions and lively animations.",
+  "renderHint": "smooth",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "defaultScale": 0.62,
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9141
+  },
+  "preview": "preview.png",
+  "animations": {
+    "idle": {
+      "sheet": "sheet.png",
+      "row": 0,
+      "colStart": 0,
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "walk": {
+      "sheet": "sheet.png",
+      "row": 1,
+      "colStart": 0,
+      "frames": 8,
+      "fps": 14,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "sit": {
+      "sheet": "sheet.png",
+      "row": 2,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 5,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "sleep": {
+      "sheet": "sheet.png",
+      "row": 3,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 3,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "happy": {
+      "sheet": "sheet.png",
+      "row": 4,
+      "colStart": 0,
+      "frames": 6,
+      "fps": 14,
+      "loop": false,
+      "allowFlipX": true
+    },
+    "surprised": {
+      "sheet": "sheet.png",
+      "row": 5,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 14,
+      "loop": false,
+      "allowFlipX": true
+    },
+    "drag": {
+      "sheet": "sheet.png",
+      "row": 6,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "fall": {
+      "sheet": "sheet.png",
+      "row": 7,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "action": {
+      "sheet": "sheet.png",
+      "row": 8,
+      "colStart": 0,
+      "frames": 8,
+      "fps": 14,
+      "loop": false,
+      "allowFlipX": true
+    },
+    "wave": {
+      "sheet": "sheet.png",
+      "row": 9,
+      "colStart": 0,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "allowFlipX": true
+    }
+  },
+  "dialogues": {
+    "vi": {
+      "greet": [
+        "Meow~ Chào bạn, cùng làm việc thật nhẹ nhàng nhé!",
+        "Mochi đã sẵn sàng đồng hành cùng bạn!"
+      ],
+      "click": [
+        "Meow? Gọi Mochi có gì thế?",
+        "Chuông cổ kêu leng keng~",
+        "Chạm nhẹ thích ghê!"
+      ],
+      "pet": [
+        "Purr~ Xoa đầu nữa đi mà~",
+        "Hihi thích quá, hồi 100% năng lượng!"
+      ],
+      "drag": [
+        "Meooo! Mochi đang bay nè!",
+        "Thả nhẹ xuống mép taskbar nha~"
+      ],
+      "idle": [
+        "Đang phơi nắng trên thanh taskbar đây...",
+        "Uống một ngụm nước đi bạn ơi~"
+      ],
+      "breakReminder": [
+        "Meow! Bạn đã tập trung {minutes} phút rồi, đứng dậy vươn vai chút nhé!"
+      ]
+    },
+    "en": {
+      "greet": [
+        "Meow~ Ready to keep you company today!",
+        "Mochi is here and ready to chill!"
+      ],
+      "click": [
+        "Meow? Did you call me?",
+        "*jingle* That tickles!",
+        "Hi friend!"
+      ],
+      "pet": [
+        "Purr~ Head pats are the best!",
+        "Energy restored to 100%!"
+      ],
+      "drag": [
+        "Meooo! I'm flying!",
+        "Put me down gently please~"
+      ],
+      "idle": [
+        "Just loafing comfortably on your taskbar...",
+        "Don't forget a sip of water!"
+      ],
+      "breakReminder": [
+        "Meow! You've worked for {minutes} min — stretch and grab some water!"
+      ]
+    }
+  }
+}

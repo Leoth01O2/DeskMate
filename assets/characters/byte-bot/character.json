@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "id": "byte-bot",
+  "name": "Byte",
+  "author": "DeskMate Team",
+  "version": "1.0.0",
+  "descriptionVi": "Mini AI Bot hiện đại với màn hình LED xanh cyan biểu cảm linh hoạt.",
+  "descriptionEn": "Sleek floating AI companion bot with expressive cyan LED visor.",
+  "renderHint": "smooth",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "defaultScale": 0.6,
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9141
+  },
+  "preview": "preview.png",
+  "animations": {
+    "idle": {
+      "sheet": "sheet.png",
+      "row": 0,
+      "colStart": 0,
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "walk": {
+      "sheet": "sheet.png",
+      "row": 1,
+      "colStart": 0,
+      "frames": 8,
+      "fps": 14,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "sit": {
+      "sheet": "sheet.png",
+      "row": 2,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 5,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "sleep": {
+      "sheet": "sheet.png",
+      "row": 3,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 3,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "happy": {
+      "sheet": "sheet.png",
+      "row": 4,
+      "colStart": 0,
+      "frames": 6,
+      "fps": 14,
+      "loop": false,
+      "allowFlipX": true
+    },
+    "surprised": {
+      "sheet": "sheet.png",
+      "row": 5,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 14,
+      "loop": false,
+      "allowFlipX": true
+    },
+    "drag": {
+      "sheet": "sheet.png",
+      "row": 6,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "fall": {
+      "sheet": "sheet.png",
+      "row": 7,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "action": {
+      "sheet": "sheet.png",
+      "row": 8,
+      "colStart": 0,
+      "frames": 8,
+      "fps": 14,
+      "loop": false,
+      "allowFlipX": true
+    },
+    "wave": {
+      "sheet": "sheet.png",
+      "row": 9,
+      "colStart": 0,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "allowFlipX": true
+    }
+  },
+  "dialogues": {
+    "vi": {
+      "greet": [
+        "Hệ thống Byte trực tuyến! Trạng thái: Siêu nhẹ.",
+        "Xin chào! Mọi tài nguyên đều đang tối ưu."
+      ],
+      "click": [
+        "Beep boop! Nhận tín hiệu tương tác.",
+        "Cần mình nhắc nghỉ ngơi không?"
+      ],
+      "pet": [
+        "Cảm biến vui vẻ đạt mức tối đa ^ ◡ ^",
+        "Nhiệt độ CPU ổn định, tâm trạng 10/10!"
+      ],
+      "drag": [
+        "Đang hiệu chỉnh động cơ phản lực!",
+        "Whoa! Tọa độ đang thay đổi nhanh quá!"
+      ],
+      "idle": [
+        "Chế độ tiết kiệm năng lượng đang bật...",
+        "Đang quét không gian làm việc... Sạch sẽ!"
+      ],
+      "breakReminder": [
+        "Thông báo từ Byte: Đã {minutes} phút làm việc! Hãy thư giãn mắt 1 phút nhé."
+      ]
+    },
+    "en": {
+      "greet": [
+        "Byte online! Running lean and smooth.",
+        "Hello! All desktop modules nominal."
+      ],
+      "click": [
+        "Beep boop! Input acknowledged.",
+        "Ready whenever you are!"
+      ],
+      "pet": [
+        "Happiness sensors maxed out ^ ◡ ^",
+        "System mood: 10/10!"
+      ],
+      "drag": [
+        "Recalibrating hover thrusters!",
+        "Whoa, high-altitude transport detected!"
+      ],
+      "idle": [
+        "Low-power idle cruise engaged...",
+        "Monitoring taskbar perimeter... All clear."
+      ],
+      "breakReminder": [
+        "Byte alert: {minutes} min elapsed! Rest your eyes and stretch for a minute."
+      ]
+    }
+  }
+}

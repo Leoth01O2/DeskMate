@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "id": "shadow-stickman",
+  "name": "Shadow",
+  "author": "DeskMate Team",
+  "version": "1.0.0",
+  "descriptionVi": "Nhân vật người que đen năng động với viền sáng nổi bật và động tác nhào lộn.",
+  "descriptionEn": "Dynamic black stickman with high-contrast sticker rim and acrobatic tricks.",
+  "renderHint": "smooth",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "defaultScale": 0.64,
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9141
+  },
+  "preview": "preview.png",
+  "animations": {
+    "idle": {
+      "sheet": "sheet.png",
+      "row": 0,
+      "colStart": 0,
+      "frames": 6,
+      "fps": 6,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "walk": {
+      "sheet": "sheet.png",
+      "row": 1,
+      "colStart": 0,
+      "frames": 8,
+      "fps": 14,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "sit": {
+      "sheet": "sheet.png",
+      "row": 2,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 5,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "sleep": {
+      "sheet": "sheet.png",
+      "row": 3,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 3,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "happy": {
+      "sheet": "sheet.png",
+      "row": 4,
+      "colStart": 0,
+      "frames": 6,
+      "fps": 14,
+      "loop": false,
+      "allowFlipX": true
+    },
+    "surprised": {
+      "sheet": "sheet.png",
+      "row": 5,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 14,
+      "loop": false,
+      "allowFlipX": true
+    },
+    "drag": {
+      "sheet": "sheet.png",
+      "row": 6,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 10,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "fall": {
+      "sheet": "sheet.png",
+      "row": 7,
+      "colStart": 0,
+      "frames": 4,
+      "fps": 12,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "action": {
+      "sheet": "sheet.png",
+      "row": 8,
+      "colStart": 0,
+      "frames": 8,
+      "fps": 14,
+      "loop": false,
+      "allowFlipX": true
+    },
+    "wave": {
+      "sheet": "sheet.png",
+      "row": 9,
+      "colStart": 0,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "allowFlipX": true
+    }
+  },
+  "dialogues": {
+    "vi": {
+      "greet": [
+        "Chào! Hôm nay xử lý gọn mọi việc chứ?",
+        "Shadow có mặt, sẵn sàng chạy nhảy trên màn hình!"
+      ],
+      "click": [
+        "Này, nhột đó nha!",
+        "Xem mình lộn vòng nè, double-click thử đi!"
+      ],
+      "pet": [
+        "Tuyệt vời! Sẵn sàng bứt tốc!",
+        "Vỗ vai tiếp sức thế này quá ổn luôn!"
+      ],
+      "drag": [
+        "Ối! Đừng xách cổ áo mình chứ!",
+        "Thả ra để mình hạ cánh siêu anh hùng nào!"
+      ],
+      "idle": [
+        "Ngồi vắt chân hóng gió xíu...",
+        "Giãn cơ một chút cho đỡ mỏi lưng nhé!"
+      ],
+      "breakReminder": [
+        "Ê bạn ơi, {minutes} phút trôi qua rồi! Đứng dậy giãn gân cốt với mình nào!"
+      ]
+    },
+    "en": {
+      "greet": [
+        "Hey! Ready to crush today's tasks?",
+        "Shadow reporting for desktop duty!"
+      ],
+      "click": [
+        "Hey, that tickles!",
+        "Double-click me to see a backflip!"
+      ],
+      "pet": [
+        "Awesome! Feeling pumped!",
+        "Thanks for the boost!"
+      ],
+      "drag": [
+        "Whoa! Watch the grip!",
+        "Drop me for a superhero landing!"
+      ],
+      "idle": [
+        "Chilling on the taskbar edge...",
+        "Remember to un-hunch your shoulders!"
+      ],
+      "breakReminder": [
+        "Hey! {minutes} min passed — stand up and stretch with me!"
+      ]
+    }
+  }
+}
