@@ -267,7 +267,7 @@
                 <TextBlock x:Name="MaxFpsLabelText" />
                 <TextBlock x:Name="MaxFpsValueText" Grid.Column="1" FontWeight="SemiBold" />
               </Grid>
-              <Slider x:Name="MaxFpsSlider" Minimum="12" Maximum="60" TickFrequency="6" IsSnapToTickEnabled="True" ValueChanged="OnDisplaySliderChanged" Margin="0,0,0,8" />
+              <Slider x:Name="MaxFpsSlider" Minimum="24" Maximum="120" TickFrequency="6" IsSnapToTickEnabled="True" ValueChanged="OnDisplaySliderChanged" Margin="0,0,0,8" />
             </StackPanel>
           </Border>
 

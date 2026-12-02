@@ -172,6 +172,28 @@ public sealed unsafe class LayeredSpriteWindow : IDisposable
     }
 
     /// <summary>
+    /// Moves the layered window to a new screen position without re-uploading pixel bits.
+    /// </summary>
+    public void MovePosition(int screenLeft, int screenTop)
+    {
+        if (_hwnd == nint.Zero || !_isVisible || (_windowLeft == screenLeft && _windowTop == screenTop))
+        {
+            return;
+        }
+
+        _windowLeft = screenLeft;
+        _windowTop = screenTop;
+        Win32Native.SetWindowPos(
+            _hwnd,
+            Win32Native.HWND_TOPMOST,
+            screenLeft,
+            screenTop,
+            0,
+            0,
+            Win32Native.SWP_NOSIZE | Win32Native.SWP_NOZORDER | Win32Native.SWP_NOACTIVATE);
+    }
+
+    /// <summary>
     /// Updates window position and alpha frame atomically via UpdateLayeredWindow.
     /// </summary>
     public void PresentFrame(

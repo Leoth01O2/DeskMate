@@ -42,6 +42,7 @@ public sealed class PetRuntimeHost : IDisposable
     private readonly SpriteFrameCache _frameCache = new();
     private readonly LayeredSpriteWindow _petWindow;
     private readonly LayeredBubbleWindow _bubbleWindow;
+    private readonly HighPrecisionTimerController _timerPrecision = new();
     private readonly CancellationTokenSource _cts = new();
 
     private readonly string _builtInCharsDir;
@@ -352,7 +353,10 @@ public sealed class PetRuntimeHost : IDisposable
             double now = _wallClock.Elapsed.TotalSeconds;
             double dt = Math.Max(0.001, now - _dragLastCursorTime);
             _dragLastCursorTime = now;
-            _activeMonitor = _screenService.GetMonitorAt(x, y);
+            if (!_activeMonitor.Bounds.Contains(x, y))
+            {
+                _activeMonitor = _screenService.GetMonitorAt(x, y);
+            }
             _fsm.UpdateDrag(x, y, dt);
             PresentCurrentPose(force: false);
         };
@@ -429,12 +433,17 @@ public sealed class PetRuntimeHost : IDisposable
 
     private async Task RunAdaptiveLoopAsync(CancellationToken ct)
     {
+        int currentPeriodMs = ComputeAdaptiveDelayMs();
+        using PeriodicTimer timer = new(TimeSpan.FromMilliseconds(currentPeriodMs));
+
         while (!ct.IsCancellationRequested)
         {
-            int delayMs = ComputeAdaptiveDelayMs();
             try
             {
-                await Task.Delay(delayMs, ct);
+                if (!await timer.WaitForNextTickAsync(ct))
+                {
+                    break;
+                }
             }
             catch (OperationCanceledException)
             {
@@ -447,6 +456,13 @@ public sealed class PetRuntimeHost : IDisposable
             }
 
             TickSimulation();
+
+            int desiredPeriodMs = ComputeAdaptiveDelayMs();
+            if (desiredPeriodMs != currentPeriodMs)
+            {
+                currentPeriodMs = desiredPeriodMs;
+                timer.Period = TimeSpan.FromMilliseconds(currentPeriodMs);
+            }
         }
     }
 
@@ -454,18 +470,21 @@ public sealed class PetRuntimeHost : IDisposable
     {
         if (_hiddenByFullscreen)
         {
+            _timerPrecision.SetActive(false);
             return 350;
         }
 
         PetState state = _fsm.State;
         if (state is PetState.Idle or PetState.Sit or PetState.Sleep)
         {
-            // Sleep/Idle only wake slightly faster than clip cadence to minimize CPU usage.
-            double targetHz = Math.Clamp(_fsm.TargetClipFps * 2.0, 4.0, 14.0);
+            _timerPrecision.SetActive(false);
+            // Idle/Sit/Sleep wake at 2x clip cadence to save power while staying smooth.
+            double targetHz = Math.Clamp(_fsm.TargetClipFps * 2.0, 8.0, 24.0);
             return (int)Math.Round(1000.0 / targetHz);
         }
 
-        return Math.Max(16, (int)Math.Round(1000.0 / _settings.MaxFps));
+        _timerPrecision.SetActive(true);
+        return Math.Max(8, (int)Math.Round(1000.0 / _settings.MaxFps));
     }
 
     private void TickSimulation()
@@ -572,23 +591,46 @@ public sealed class PetRuntimeHost : IDisposable
         bool flipX = !pose.FacingRight;
         string frameKey = $"{pose.SheetPath}:{pose.FrameRow}:{pose.FrameColumn}";
 
-        if (!force &&
+        bool samePixels = !force &&
             string.Equals(frameKey, _lastRenderedKey, StringComparison.Ordinal) &&
-            left == _lastRenderedX &&
-            top == _lastRenderedY &&
             flipX == _lastFlip &&
-            Math.Abs(_settings.Opacity - _lastOpacity) < 0.005)
+            Math.Abs(_settings.Opacity - _lastOpacity) < 0.005;
+
+        bool moved = left != _lastRenderedX || top != _lastRenderedY;
+
+        if (samePixels && !moved)
         {
             return;
         }
 
-        _petWindow.PresentFrame(frameBytes, frameW, frameH, left, top, flipX, _settings.Opacity);
-        _lastRenderedKey = frameKey;
+        if (samePixels && moved)
+        {
+            _petWindow.MovePosition(left, top);
+        }
+        else
+        {
+            _petWindow.PresentFrame(frameBytes, frameW, frameH, left, top, flipX, _settings.Opacity);
+            _lastRenderedKey = frameKey;
+            _lastFlip = flipX;
+            _lastOpacity = _settings.Opacity;
+        }
+
         _lastRenderedX = left;
         _lastRenderedY = top;
-        _lastFlip = flipX;
-        _lastOpacity = _settings.Opacity;
         _framesPresentedThisSec++;
+
+        if (moved && _bubbleRemainingSeconds > 0)
+        {
+            (int anchorX, int anchorTopY) = ComputeBubbleAnchor();
+            _bubbleWindow.MoveAnchor(anchorX, anchorTopY, _activeMonitor);
+        }
+    }
+
+    private (int AnchorX, int AnchorTopY) ComputeBubbleAnchor()
+    {
+        int anchorX = (int)Math.Round(_fsm.BottomCenterX);
+        int anchorTopY = (int)Math.Round(_fsm.BottomCenterY - (_frameCache.ScaledHeight * _activeCharacter.Manifest.Anchor.Y) + (16 * _activeMonitor.DpiScale));
+        return (anchorX, anchorTopY);
     }
 
     private void ShowGreetingBubble() => ShowDialogueBubble(DialogueCategory.Greet, isBreakReminder: false);
@@ -601,8 +643,7 @@ public sealed class PetRuntimeHost : IDisposable
         }
 
         string text = _dialogueEngine.PickLine(_activeCharacter.Manifest, _settings.Language, category, _settings.BreakIntervalMinutes);
-        int anchorX = (int)Math.Round(_fsm.BottomCenterX);
-        int anchorTopY = (int)Math.Round(_fsm.BottomCenterY - (_frameCache.ScaledHeight * _activeCharacter.Manifest.Anchor.Y) + (16 * _activeMonitor.DpiScale));
+        (int anchorX, int anchorTopY) = ComputeBubbleAnchor();
         bool dark = DwmThemeHelper.IsWindowsDarkMode();
         string doneLabel = Localizer.Get(_settings.Language, "BubbleDone");
         string snoozeLabel = Localizer.Get(_settings.Language, "BubbleSnooze");
@@ -654,6 +695,7 @@ public sealed class PetRuntimeHost : IDisposable
         _disposed = true;
         _cts.Cancel();
         _cts.Dispose();
+        _timerPrecision.Dispose();
         SaveSettings();
         _bubbleWindow.Dispose();
         _petWindow.Dispose();

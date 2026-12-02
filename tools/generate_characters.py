@@ -27,7 +27,7 @@ HI = CELL * SS
 GROUND_Y = 234 * SS
 CENTER_X = 128 * SS
 
-COLS = 8
+COLS = 16
 ROWS = 10  # idle, walk, sit, sleep, happy, surprised, drag, fall, action, wave
 
 
@@ -877,16 +877,16 @@ def render_stickman_frame(state: str, idx: int, total: int) -> Image.Image:
 # =============================================================================
 
 CLIP_SPECS = [
-    ("idle", 0, 6, 6, True),
-    ("walk", 1, 8, 14, True),
-    ("sit", 2, 4, 5, True),
-    ("sleep", 3, 4, 3, True),
-    ("happy", 4, 6, 14, False),
-    ("surprised", 5, 4, 14, False),
-    ("drag", 6, 4, 10, True),
-    ("fall", 7, 4, 12, True),
-    ("action", 8, 8, 14, False),
-    ("wave", 9, 6, 10, True),
+    ("idle", 0, 12, 12, True),
+    ("walk", 1, 16, 24, True),
+    ("sit", 2, 8, 10, True),
+    ("sleep", 3, 8, 6, True),
+    ("happy", 4, 14, 24, False),
+    ("surprised", 5, 8, 20, False),
+    ("drag", 6, 12, 20, True),
+    ("fall", 7, 8, 20, True),
+    ("action", 8, 16, 28, False),
+    ("wave", 9, 12, 18, True),
 ]
 
 

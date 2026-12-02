@@ -284,3 +284,46 @@ public static class DwmThemeHelper
         return (ramMb, gdi);
     }
 }
+
+/// <summary>
+/// Requests 1ms OS timer granularity only while active animations/drags run, restoring power-saving defaults when idle.
+/// </summary>
+public sealed class HighPrecisionTimerController : IDisposable
+{
+    private bool _active;
+    private bool _disposed;
+
+    /// <summary>Enables or disables 1ms timer resolution cleanly.</summary>
+    public void SetActive(bool active)
+    {
+        if (_disposed || _active == active)
+        {
+            return;
+        }
+
+        if (active)
+        {
+            if (Win32Native.timeBeginPeriod(1) == 0)
+            {
+                _active = true;
+            }
+        }
+        else
+        {
+            _ = Win32Native.timeEndPeriod(1);
+            _active = false;
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        SetActive(false);
+        _disposed = true;
+    }
+}

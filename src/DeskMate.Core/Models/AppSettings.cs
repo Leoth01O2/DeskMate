@@ -9,7 +9,7 @@ public sealed class AppSettings
 {
     /// <summary>Settings schema version for future migrations.</summary>
     [JsonPropertyName("schemaVersion")]
-    public int SchemaVersion { get; set; } = 1;
+    public int SchemaVersion { get; set; } = 2;
 
     /// <summary>Identifier of the active character pack.</summary>
     [JsonPropertyName("activeCharacterId")]
@@ -47,9 +47,9 @@ public sealed class AppSettings
     [JsonPropertyName("walkSpeed")]
     public double WalkSpeedDipPerSec { get; set; } = 95.0;
 
-    /// <summary>Upper bound on simulation/rendering FPS [12..60].</summary>
+    /// <summary>Upper bound on simulation/rendering FPS [24..120].</summary>
     [JsonPropertyName("maxFps")]
-    public int MaxFps { get; set; } = 30;
+    public int MaxFps { get; set; } = 60;
 
     /// <summary>Whether the pet falls with gravity when released in mid-air.</summary>
     [JsonPropertyName("enableGravity")]
@@ -98,9 +98,13 @@ public sealed class AppSettings
     /// </summary>
     public void Normalize()
     {
-        if (SchemaVersion < 1)
+        if (SchemaVersion < 2)
         {
-            SchemaVersion = 1;
+            if (MaxFps <= 30)
+            {
+                MaxFps = 60;
+            }
+            SchemaVersion = 2;
         }
 
         if (string.IsNullOrWhiteSpace(ActiveCharacterId))
@@ -112,7 +116,7 @@ public sealed class AppSettings
         Scale = Math.Clamp(double.IsFinite(Scale) ? Scale : 0.65, 0.35, 2.0);
         Opacity = Math.Clamp(double.IsFinite(Opacity) ? Opacity : 1.0, 0.35, 1.0);
         WalkSpeedDipPerSec = Math.Clamp(double.IsFinite(WalkSpeedDipPerSec) ? WalkSpeedDipPerSec : 95.0, 30.0, 260.0);
-        MaxFps = Math.Clamp(MaxFps, 12, 60);
+        MaxFps = Math.Clamp(MaxFps, 24, 120);
         BreakIntervalMinutes = Math.Clamp(BreakIntervalMinutes, 5, 180);
 
         if (!double.IsFinite(SavedX))

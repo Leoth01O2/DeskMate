@@ -122,7 +122,13 @@ public sealed class PackValidationAndSettingsTests
             AppSettings reloaded = store.Load();
             Assert.Equal(2.0, reloaded.Scale);
             Assert.Equal(5, reloaded.BreakIntervalMinutes);
-            Assert.Equal(60, reloaded.MaxFps);
+            Assert.Equal(120, reloaded.MaxFps);
+
+            // Schema v1 settings with legacy 30 FPS default should migrate smoothly to 60 FPS.
+            File.WriteAllText(settingsPath, "{\"schemaVersion\":1,\"maxFps\":30}");
+            AppSettings migrated = store.Load();
+            Assert.Equal(2, migrated.SchemaVersion);
+            Assert.Equal(60, migrated.MaxFps);
         }
         finally
         {

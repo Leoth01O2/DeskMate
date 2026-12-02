@@ -23,6 +23,11 @@ public sealed unsafe class LayeredBubbleWindow : IDisposable
     private nint _hwnd;
     private bool _visible;
     private bool _isBreakPrompt;
+    private int _totalW;
+    private int _totalH;
+    private int _shadowPad;
+    private int _lastLeft = int.MinValue;
+    private int _lastTop = int.MinValue;
     private Rectangle _doneButtonRect;
     private Rectangle _snoozeButtonRect;
     private Rectangle _bubbleBodyRect;
@@ -90,16 +95,16 @@ public sealed unsafe class LayeredBubbleWindow : IDisposable
         _isBreakPrompt = isBreakReminder;
         double dpi = Math.Max(1.0, monitor.DpiScale);
 
-        int maxBubbleW = (int)Math.Round(270 * dpi);
-        int paddingX = (int)Math.Round(14 * dpi);
-        int paddingY = (int)Math.Round(10 * dpi);
-        int tailH = (int)Math.Round(9 * dpi);
-        int shadowPad = (int)Math.Round(8 * dpi);
-        int btnH = isBreakReminder ? (int)Math.Round(28 * dpi) : 0;
-        int btnGapTop = isBreakReminder ? (int)Math.Round(10 * dpi) : 0;
+        int maxBubbleW = (int)Math.Round(330 * dpi);
+        int paddingX = (int)Math.Round(16 * dpi);
+        int paddingY = (int)Math.Round(11 * dpi);
+        int tailH = (int)Math.Round(10 * dpi);
+        int shadowPad = (int)Math.Round(10 * dpi);
+        int btnH = isBreakReminder ? (int)Math.Round(32 * dpi) : 0;
+        int btnGapTop = isBreakReminder ? (int)Math.Round(12 * dpi) : 0;
 
-        using Font font = new("Segoe UI", 9.5f * (float)dpi, FontStyle.Regular, GraphicsUnit.Pixel);
-        using Font btnFont = new("Segoe UI", 8.5f * (float)dpi, FontStyle.Bold, GraphicsUnit.Pixel);
+        using Font font = new("Segoe UI", 14.5f * (float)dpi, FontStyle.Regular, GraphicsUnit.Pixel);
+        using Font btnFont = new("Segoe UI", 13.0f * (float)dpi, FontStyle.Bold, GraphicsUnit.Pixel);
 
         Size textSize;
         using (Bitmap measureBmp = new(1, 1))
@@ -107,25 +112,22 @@ public sealed unsafe class LayeredBubbleWindow : IDisposable
         {
             mg.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
             SizeF measured = mg.MeasureString(text, font, maxBubbleW - (paddingX * 2));
-            textSize = new Size((int)Math.Ceiling(measured.Width) + 2, (int)Math.Ceiling(measured.Height) + 2);
+            textSize = new Size((int)Math.Ceiling(measured.Width) + 4, (int)Math.Ceiling(measured.Height) + 2);
         }
 
-        int minWidthForButtons = isBreakReminder ? (int)Math.Round(215 * dpi) : 0;
-        int bubbleW = Math.Max(Math.Max(textSize.Width + (paddingX * 2), minWidthForButtons), (int)Math.Round(110 * dpi));
+        int minWidthForButtons = isBreakReminder ? (int)Math.Round(240 * dpi) : 0;
+        int bubbleW = Math.Max(Math.Max(textSize.Width + (paddingX * 2), minWidthForButtons), (int)Math.Round(125 * dpi));
         int bubbleH = textSize.Height + (paddingY * 2) + btnGapTop + btnH;
 
         int totalW = bubbleW + (shadowPad * 2);
         int totalH = bubbleH + tailH + (shadowPad * 2);
+        _totalW = totalW;
+        _totalH = totalH;
+        _shadowPad = shadowPad;
 
-        int desiredLeft = anchorScreenX - (totalW / 2);
-        int desiredTop = anchorScreenTopY - totalH + shadowPad;
-
-        int minLeft = monitor.WorkArea.Left + 6;
-        int maxLeft = Math.Max(minLeft, monitor.WorkArea.Right - totalW - 6);
-        int screenLeft = Math.Clamp(desiredLeft, minLeft, maxLeft);
-
-        int minTop = monitor.WorkArea.Top + 6;
-        int screenTop = Math.Max(minTop, desiredTop);
+        (int screenLeft, int screenTop) = ComputeAnchoredOrigin(anchorScreenX, anchorScreenTopY, monitor, totalW, totalH, shadowPad);
+        _lastLeft = screenLeft;
+        _lastTop = screenTop;
 
         int tailCenterX = Math.Clamp(anchorScreenX - screenLeft, shadowPad + (int)(18 * dpi), totalW - shadowPad - (int)(18 * dpi));
 
@@ -140,24 +142,23 @@ public sealed unsafe class LayeredBubbleWindow : IDisposable
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
-            int radius = (int)Math.Round(12 * dpi);
-            using GraphicsPath shadowPath = CreateBubblePath(_bubbleBodyRect, radius, tailCenterX, tailH, offsetY: (int)Math.Round(2 * dpi));
-            using (PathGradientBrush? _ = null)
+            int radius = (int)Math.Round(13 * dpi);
+            using GraphicsPath shadowPath = CreateBubblePath(_bubbleBodyRect, radius, tailCenterX, tailH, offsetY: (int)Math.Round(3 * dpi));
+            using (SolidBrush shadowBrush = new(Color.FromArgb(64, 0, 0, 0)))
             {
-                using SolidBrush shadowBrush = new(Color.FromArgb(42, 0, 0, 0));
                 g.FillPath(shadowBrush, shadowPath);
             }
 
             using GraphicsPath bodyPath = CreateBubblePath(_bubbleBodyRect, radius, tailCenterX, tailH, offsetY: 0);
-            Color bg = darkTheme ? Color.FromArgb(242, 32, 34, 40) : Color.FromArgb(245, 252, 253, 255);
-            Color border = darkTheme ? Color.FromArgb(190, 74, 80, 96) : Color.FromArgb(190, 205, 214, 226);
-            Color fg = darkTheme ? Color.FromArgb(242, 244, 248) : Color.FromArgb(28, 32, 38);
+            Color bg = darkTheme ? Color.FromArgb(248, 28, 31, 39) : Color.FromArgb(250, 255, 255, 255);
+            Color border = darkTheme ? Color.FromArgb(225, 96, 108, 132) : Color.FromArgb(215, 168, 180, 198);
+            Color fg = darkTheme ? Color.FromArgb(250, 252, 255) : Color.FromArgb(18, 22, 30);
 
             using (SolidBrush bgBrush = new(bg))
             {
                 g.FillPath(bgBrush, bodyPath);
             }
-            using (Pen borderPen = new(border, Math.Max(1f, (float)dpi)))
+            using (Pen borderPen = new(border, Math.Max(1.25f, 1.35f * (float)dpi)))
             {
                 g.DrawPath(borderPen, bodyPath);
             }
@@ -221,6 +222,32 @@ public sealed unsafe class LayeredBubbleWindow : IDisposable
             Win32Native.ULW_ALPHA);
     }
 
+    /// <summary>Moves an already visible speech bubble smoothly to track the pet without redrawing pixels.</summary>
+    public void MoveAnchor(int anchorScreenX, int anchorScreenTopY, MonitorDescriptor monitor)
+    {
+        if (_hwnd == nint.Zero || !_visible || _totalW <= 0 || _totalH <= 0)
+        {
+            return;
+        }
+
+        (int screenLeft, int screenTop) = ComputeAnchoredOrigin(anchorScreenX, anchorScreenTopY, monitor, _totalW, _totalH, _shadowPad);
+        if (screenLeft == _lastLeft && screenTop == _lastTop)
+        {
+            return;
+        }
+
+        _lastLeft = screenLeft;
+        _lastTop = screenTop;
+        Win32Native.SetWindowPos(
+            _hwnd,
+            Win32Native.HWND_TOPMOST,
+            screenLeft,
+            screenTop,
+            0,
+            0,
+            Win32Native.SWP_NOSIZE | Win32Native.SWP_NOZORDER | Win32Native.SWP_NOACTIVATE);
+    }
+
     /// <summary>Hides the speech bubble.</summary>
     public void Hide()
     {
@@ -229,6 +256,26 @@ public sealed unsafe class LayeredBubbleWindow : IDisposable
             _visible = false;
             Win32Native.ShowWindow(_hwnd, Win32Native.SW_HIDE);
         }
+    }
+
+    private static (int ScreenLeft, int ScreenTop) ComputeAnchoredOrigin(
+        int anchorScreenX,
+        int anchorScreenTopY,
+        MonitorDescriptor monitor,
+        int totalW,
+        int totalH,
+        int shadowPad)
+    {
+        int desiredLeft = anchorScreenX - (totalW / 2);
+        int desiredTop = anchorScreenTopY - totalH + shadowPad;
+
+        int minLeft = monitor.WorkArea.Left + 6;
+        int maxLeft = Math.Max(minLeft, monitor.WorkArea.Right - totalW - 6);
+        int screenLeft = Math.Clamp(desiredLeft, minLeft, maxLeft);
+
+        int minTop = monitor.WorkArea.Top + 6;
+        int screenTop = Math.Max(minTop, desiredTop);
+        return (screenLeft, screenTop);
     }
 
     private nint HandleMessage(nint hWnd, uint msg, nint wParam, nint lParam)

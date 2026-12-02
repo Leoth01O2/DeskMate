@@ -321,5 +321,11 @@ internal static unsafe partial class Win32Native
     [LibraryImport("kernel32.dll")]
     public static partial nint GetCurrentProcess();
 
+    [LibraryImport("winmm.dll")]
+    public static partial uint timeBeginPeriod(uint uPeriod);
+
+    [LibraryImport("winmm.dll")]
+    public static partial uint timeEndPeriod(uint uPeriod);
+
     public static uint CurrentGdiObjectCount() => GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
 }

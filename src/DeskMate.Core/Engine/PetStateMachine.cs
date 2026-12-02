@@ -34,6 +34,7 @@ public sealed class PetStateMachine
     private double _stateDuration;
     private double _dragOffsetX;
     private double _dragOffsetY;
+    private double _dragDirAccumX;
 
     // Petting gesture accumulator (horizontal reversals over the pet while hovering).
     private double _lastHoverX;
@@ -251,6 +252,7 @@ public sealed class PetStateMachine
     {
         _dragOffsetX = _x - cursorX;
         _dragOffsetY = _y - cursorY;
+        _dragDirAccumX = 0;
         _vx = 0;
         _vy = 0;
         EnterState(PetState.Drag, forceRestart: true);
@@ -267,15 +269,26 @@ public sealed class PetStateMachine
 
         double newX = cursorX + _dragOffsetX;
         double newY = cursorY + _dragOffsetY;
-        if (dtSeconds > 0.0001)
+        double dx = newX - _x;
+        double dy = newY - _y;
+
+        if (dtSeconds > 0.0005)
         {
-            double instVx = (newX - _x) / dtSeconds;
-            double instVy = (newY - _y) / dtSeconds;
-            _vx = Math.Clamp((_vx * 0.5) + (instVx * 0.5), -900, 900);
-            _vy = Math.Clamp((_vy * 0.5) + (instVy * 0.5), -900, 900);
-            if (Math.Abs(_vx) > 35)
+            double instVx = Math.Clamp(dx / dtSeconds, -1200, 1200);
+            double instVy = Math.Clamp(dy / dtSeconds, -1200, 1200);
+            double alpha = 1.0 - Math.Exp(-dtSeconds * 16.0);
+            _vx += (instVx - _vx) * alpha;
+            _vy += (instVy - _vy) * alpha;
+
+            if (Math.Abs(dx) > 0.5)
             {
-                FacingRight = _vx > 0;
+                _dragDirAccumX = Math.Sign(dx) == Math.Sign(_dragDirAccumX)
+                    ? _dragDirAccumX + dx
+                    : dx;
+                if (Math.Abs(_dragDirAccumX) >= 14.0 && Math.Abs(_vx) > 180.0)
+                {
+                    FacingRight = _vx > 0;
+                }
             }
         }
 

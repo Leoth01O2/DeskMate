@@ -2,6 +2,17 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.1.0] - 2026-12-02
+
+### Improved
+- **Fluid High-FPS Motion & Dragging:**
+  - Upgraded all 3 built-in character sprite sheets (`mochi-cat`, `byte-bot`, `shadow-stickman`) to 16-column clips running at 18–28 FPS (`walk` 24 FPS, `action` 28 FPS, `happy` 24 FPS).
+  - Replaced `Task.Delay` loop with zero-allocation `PeriodicTimer` + on-demand `timeBeginPeriod(1)` precision during active motion/drag (default `MaxFps` raised to `60`, configurable `24–120` FPS, with `SchemaVersion = 2` migration).
+  - Added zero-copy `LayeredSpriteWindow.MovePosition` via `SetWindowPos` when only coordinates change and stabilized drag flip hysteresis so rapid mouse movement never flickers.
+- **Readable Real-Time Speech Bubbles:**
+  - Increased speech bubble typography from `9.5px` to crisp `14.5px` (`Segoe UI`) with higher-contrast card borders/shadows and larger break-reminder buttons.
+  - Added `LayeredBubbleWindow.MoveAnchor` so active bubbles smoothly follow the pet during drag, walk, and fall.
+
 ## [1.0.2] - 2026-12-02
 
 ### Added
