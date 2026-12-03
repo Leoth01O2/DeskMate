@@ -145,8 +145,27 @@ public sealed unsafe class WindowsScreenService : IScreenService
         }
     }
 
+    /// <summary>Reads the current physical cursor position cleanly via Win32 GetCursorPos.</summary>
+    public static bool TryGetCursorPosition(out int x, out int y)
+    {
+        if (Win32Native.GetCursorPos(out Win32Native.POINT pt))
+        {
+            x = pt.X;
+            y = pt.Y;
+            return true;
+        }
+
+        x = 0;
+        y = 0;
+        return false;
+    }
+
     /// <inheritdoc />
-    public IReadOnlyList<ScreenRect> GetVisibleWindowPlatforms(MonitorDescriptor monitor)
+    public IReadOnlyList<ScreenRect> GetVisibleWindowPlatforms(MonitorDescriptor monitor) =>
+        GetVisibleWindowPlatformInfos(monitor).Select(static p => p.Bounds).ToList();
+
+    /// <inheritdoc />
+    public IReadOnlyList<WindowPlatformInfo> GetVisibleWindowPlatformInfos(MonitorDescriptor monitor)
     {
         WindowPlatformQuery query = new(monitor, (uint)Environment.ProcessId, Win32Native.GetShellWindow());
         GCHandle handle = GCHandle.Alloc(query);
@@ -160,6 +179,48 @@ public sealed unsafe class WindowsScreenService : IScreenService
         }
 
         return query.Platforms;
+    }
+
+    /// <inheritdoc />
+    public bool TryGetWindowBounds(nint windowHandle, out ScreenRect bounds)
+    {
+        bounds = default;
+        if (windowHandle == nint.Zero || !Win32Native.IsWindowVisible(windowHandle) || Win32Native.IsIconic(windowHandle))
+        {
+            return false;
+        }
+
+        if (Win32Native.DwmGetWindowAttribute(windowHandle, Win32Native.DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0)
+        {
+            return false;
+        }
+
+        Win32Native.RECT rect;
+        if (Win32Native.DwmGetWindowAttribute(windowHandle, Win32Native.DWMWA_EXTENDED_FRAME_BOUNDS, out rect, sizeof(Win32Native.RECT)) != 0)
+        {
+            if (!Win32Native.GetWindowRect(windowHandle, out rect))
+            {
+                return false;
+            }
+        }
+
+        int w = rect.Right - rect.Left;
+        int h = rect.Bottom - rect.Top;
+        if (w < 160 || h < 80)
+        {
+            return false;
+        }
+
+        MonitorDescriptor mon = GetMonitorAt((rect.Left + rect.Right) / 2, (rect.Top + rect.Bottom) / 2);
+        ScreenRect work = mon.WorkArea;
+        if (rect.Left <= work.Left + 12 && rect.Top <= work.Top + 24 &&
+            rect.Right >= work.Right - 12 && rect.Bottom >= work.Bottom - 24)
+        {
+            return false; // Maximized or full-work-area window cannot stay perched cleanly.
+        }
+
+        bounds = new ScreenRect(rect.Left, rect.Top, rect.Right, rect.Bottom);
+        return true;
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
@@ -238,7 +299,7 @@ public sealed unsafe class WindowsScreenService : IScreenService
 
         if (rect.Top >= work.Top + 48 && rect.Top < work.Bottom - 40)
         {
-            query.Platforms.Add(new ScreenRect(rect.Left, rect.Top, rect.Right, rect.Bottom));
+            query.Platforms.Add(new WindowPlatformInfo(hWnd, new ScreenRect(rect.Left, rect.Top, rect.Right, rect.Bottom)));
         }
 
         return 1;
@@ -249,7 +310,7 @@ public sealed unsafe class WindowsScreenService : IScreenService
         public MonitorDescriptor Monitor { get; } = monitor;
         public uint SelfPid { get; } = selfPid;
         public nint ShellHwnd { get; } = shellHwnd;
-        public List<ScreenRect> Platforms { get; } = [];
+        public List<WindowPlatformInfo> Platforms { get; } = [];
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]

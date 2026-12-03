@@ -9,7 +9,7 @@ public sealed class AppSettings
 {
     /// <summary>Settings schema version for future migrations.</summary>
     [JsonPropertyName("schemaVersion")]
-    public int SchemaVersion { get; set; } = 5;
+    public int SchemaVersion { get; set; } = 6;
 
     /// <summary>Identifier of the active character pack.</summary>
     [JsonPropertyName("activeCharacterId")]
@@ -103,6 +103,10 @@ public sealed class AppSettings
     [JsonPropertyName("enableThrowBounce")]
     public bool EnableThrowBounce { get; set; } = true;
 
+    /// <summary>Allows the pet to playfully chase near or dodge fast-swiping mouse cursors.</summary>
+    [JsonPropertyName("enableCursorPlay")]
+    public bool EnableCursorPlay { get; set; } = true;
+
     /// <summary>Resolved language enum.</summary>
     [JsonIgnore]
     public AppLanguage Language => string.Equals(LanguageCode, "en", StringComparison.OrdinalIgnoreCase)
@@ -139,6 +143,12 @@ public sealed class AppSettings
         {
             EnableThrowBounce = true;
             SchemaVersion = 5;
+        }
+
+        if (SchemaVersion < 6)
+        {
+            EnableCursorPlay = true;
+            SchemaVersion = 6;
         }
 
         if (!Enum.IsDefined(MovementMode))
@@ -202,6 +212,7 @@ public sealed class AppSettings
         AllowWallClimb = AllowWallClimb,
         PerchOnWindows = PerchOnWindows,
         ActivityFrequency = ActivityFrequency,
-        EnableThrowBounce = EnableThrowBounce
+        EnableThrowBounce = EnableThrowBounce,
+        EnableCursorPlay = EnableCursorPlay
     };
 }

@@ -2,6 +2,16 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.7.0] - 2026-12-04
+
+### Added
+- **Window Rider & Shake-to-Fling (`WindowPlatformInfo` Live Tracking):**
+  - `WindowsScreenService` now returns `(Handle, Bounds)` window metadata (`GetVisibleWindowPlatformInfos`) plus fast single-HWND lookup (`TryGetWindowBounds`), avoiding `EnumWindows` on every tick and automatically detaching if a perched window is minimized, closed, or maximized.
+  - Perched pets smoothly slide along when dragging Chrome/VS Code/explorer windows (boosting frame rate dynamically only while the attached window moves), and **rapidly shaking the window back and forth flings the pet spinning off into mid-air**.
+- **Cursor Chase & Fast-Slash Dodge (`EnableCursorPlay`):**
+  - Added `CursorSnapshot` polling in `PetRuntimeHost` and behavior logic in `PetStateMachine`: pets occasionally sprint playfully toward the cursor and pause beside it (`~44 DIP` margin so clicks remain unobstructed), and briskly hop out of the way when swiped directly at high speed (`>= 1650 DIP/s`, 4.5s cooldown).
+  - Added toggle checkbox in *Settings → Behavior* and quick toggle in the system tray menu (`SchemaVersion = 6`).
+
 ## [1.6.0] - 2026-12-03
 
 ### Added

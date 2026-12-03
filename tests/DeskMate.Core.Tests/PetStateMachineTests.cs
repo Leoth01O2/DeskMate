@@ -412,4 +412,105 @@ public sealed class PetStateMachineTests
 
         Assert.True(caughtWall);
     }
+
+    [Fact]
+    public void WindowRider_FollowsGentleWindowMove_AndEjectsWhenShaken()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new() { MovementMode = MovementMode.FreeRoam, EnableGravity = true, PerchOnWindows = true, EnableThrowBounce = true };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource { FixedDouble = 0.5 });
+
+        nint hwnd = new(0x12345);
+        WindowPlatformInfo[] infos = [new WindowPlatformInfo(hwnd, new ScreenRect(300, 450, 1100, 900))];
+
+        // Place gently above window top and release to attach.
+        fsm.StartDrag(fsm.BottomCenterX, fsm.BottomCenterY - 20);
+        fsm.UpdateDrag(650, 448, 0.05);
+        fsm.EndDrag(monitor, null, 0.2, infos);
+        Assert.Equal(hwnd, fsm.AttachedWindowHandle);
+        Assert.Equal(450, fsm.BottomCenterY);
+        double xStart = fsm.BottomCenterX;
+
+        // Move window gently right + down (+30, +20) over 0.1s -> pet rides smoothly without detaching.
+        for (int s = 1; s <= 5; s++)
+        {
+            ScreenRect moved = new(300 + (s * 6), 450 + (s * 4), 1100 + (s * 6), 900 + (s * 4));
+            fsm.Step(0.02, monitor, null, infos, new WindowPlatformInfo(hwnd, moved));
+        }
+
+        Assert.Equal(hwnd, fsm.AttachedWindowHandle);
+        Assert.True(fsm.IsRidingMovingWindow);
+        Assert.Equal(xStart + 30, fsm.BottomCenterX, precision: 1);
+        Assert.Equal(470, fsm.BottomCenterY, precision: 1);
+
+        // Shake window rapidly left -> right -> left (> 1000 px/s) -> pet ejects off window!
+        ScreenRect leftShake = new(290, 470, 1090, 920);   // -40 px in 0.02s (-2000 px/s)
+        fsm.Step(0.02, monitor, null, infos, new WindowPlatformInfo(hwnd, leftShake));
+        ScreenRect rightShake = new(340, 470, 1140, 920);  // +50 px in 0.02s (+2500 px/s)
+        fsm.Step(0.02, monitor, null, infos, new WindowPlatformInfo(hwnd, rightShake));
+        ScreenRect backShake = new(295, 470, 1095, 920);   // -45 px in 0.02s (-2250 px/s)
+        fsm.Step(0.02, monitor, null, infos, new WindowPlatformInfo(hwnd, backShake));
+
+        Assert.Equal(nint.Zero, fsm.AttachedWindowHandle);
+        Assert.Equal(PetState.Fall, fsm.State);
+        Assert.True(fsm.BottomCenterY < 470);
+    }
+
+    [Fact]
+    public void WindowRider_DetachesAndFallsWhenWindowMinimizedOrClosed()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new() { MovementMode = MovementMode.FreeRoam, EnableGravity = true, PerchOnWindows = true };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource());
+
+        nint hwnd = new(0xABCD);
+        WindowPlatformInfo[] infos = [new WindowPlatformInfo(hwnd, new ScreenRect(300, 450, 1100, 900))];
+        fsm.StartDrag(fsm.BottomCenterX, fsm.BottomCenterY - 20);
+        fsm.UpdateDrag(650, 448, 0.05);
+        fsm.EndDrag(monitor, null, 0.2, infos);
+        Assert.Equal(hwnd, fsm.AttachedWindowHandle);
+
+        // Simulate window disappearing (sentinel handle zero returned from TryGetWindowBounds).
+        fsm.Step(0.02, monitor, null, [], new WindowPlatformInfo(nint.Zero, default));
+        Assert.Equal(nint.Zero, fsm.AttachedWindowHandle);
+        Assert.Equal(PetState.Fall, fsm.State);
+    }
+
+    [Fact]
+    public void CursorPlay_FastSwipeTriggersDodge_AndAutonomousChaseStopsBesideCursor()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new() { MovementMode = MovementMode.FreeRoam, EnableGravity = true, EnableCursorPlay = true };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource { FixedDouble = 0.05 });
+
+        // Fast horizontal swipe directly over pet (> 1650 px/s) triggers dodge hop!
+        double startX = fsm.BottomCenterX;
+        fsm.Step(0.02, monitor, null, null, null, new CursorSnapshot(startX - 4, fsm.BottomCenterY - 24, SpeedPxPerSec: 2200, IsValid: true));
+        Assert.Equal(PetState.Fall, fsm.State);
+
+        // Settle back onto taskbar and step idle timer down to trigger Cursor Chase toward target cursor.
+        for (int i = 0; i < 60 && fsm.State != PetState.Idle; i++)
+        {
+            fsm.Step(0.05, monitor);
+        }
+        Assert.Equal(PetState.Idle, fsm.State);
+
+        double targetCursorX = 500;
+        CursorSnapshot steadyCursor = new(targetCursorX, monitor.WorkArea.Bottom - 20, SpeedPxPerSec: 10, IsValid: true);
+        for (int i = 0; i < 80 && fsm.State == PetState.Idle; i++)
+        {
+            fsm.Step(0.05, monitor, null, null, null, steadyCursor);
+        }
+
+        Assert.Equal(PetState.Walk, fsm.State);
+
+        // Step walk until completion; pet stops beside cursor (~44px offset) rather than underneath it.
+        for (int i = 0; i < 160 && fsm.State == PetState.Walk; i++)
+        {
+            fsm.Step(0.05, monitor, null, null, null, steadyCursor);
+        }
+
+        double distToCursor = Math.Abs(fsm.BottomCenterX - targetCursorX);
+        Assert.InRange(distToCursor, 25, 70);
+    }
 }

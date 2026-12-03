@@ -55,3 +55,13 @@ public readonly record struct PetPose(
     int FrameColumn,
     string SheetPath,
     double RotationRadians = 0.0);
+
+/// <summary>
+/// Visible top-level application window surface tracked for perching and Window Rider motion.
+/// </summary>
+public readonly record struct WindowPlatformInfo(nint Handle, ScreenRect Bounds);
+
+/// <summary>
+/// Cursor snapshot in physical screen coordinates used for cursor chase and fast-slash dodge.
+/// </summary>
+public readonly record struct CursorSnapshot(double X, double Y, double SpeedPxPerSec, bool IsValid = true);

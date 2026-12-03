@@ -133,6 +133,7 @@ public partial class SettingsWindow : Window
             WallClimbCheck.IsChecked = s.AllowWallClimb;
             WindowPerchCheck.IsChecked = s.PerchOnWindows;
             ThrowBounceCheck.IsChecked = s.EnableThrowBounce;
+            CursorPlayCheck.IsChecked = s.EnableCursorPlay;
 
             BreakEnableCheck.IsChecked = s.BreakReminderEnabled;
             BreakIntervalSlider.Value = s.BreakIntervalMinutes;
@@ -200,6 +201,7 @@ public partial class SettingsWindow : Window
         WallClimbCheck.Content = Localizer.Get(lang, "WallClimbLabel");
         WindowPerchCheck.Content = Localizer.Get(lang, "WindowPerchLabel");
         ThrowBounceCheck.Content = Localizer.Get(lang, "ThrowBounceLabel");
+        CursorPlayCheck.Content = Localizer.Get(lang, "CursorPlayLabel");
 
         BreakTitleText.Text = Localizer.Get(lang, "BreakSectionTitle");
         BreakEnableCheck.Content = Localizer.Get(lang, "BreakEnableLabel");
@@ -634,6 +636,7 @@ public partial class SettingsWindow : Window
         bool wallClimb = WallClimbCheck.IsChecked == true;
         bool windowPerch = WindowPerchCheck.IsChecked == true;
         bool throwBounce = ThrowBounceCheck.IsChecked == true;
+        bool cursorPlay = CursorPlayCheck.IsChecked == true;
         _host.UpdateSettings(s =>
         {
             s.EnableGravity = gravity;
@@ -642,6 +645,7 @@ public partial class SettingsWindow : Window
             s.AllowWallClimb = wallClimb;
             s.PerchOnWindows = windowPerch;
             s.EnableThrowBounce = throwBounce;
+            s.EnableCursorPlay = cursorPlay;
         });
     }
 

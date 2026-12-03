@@ -124,6 +124,13 @@ public sealed class TrayIconController : IDisposable
         clickThrough.Click += (_, _) => _host.SetClickThrough(!_host.Settings.ClickThrough);
         _menu.Items.Add(clickThrough);
 
+        Forms.ToolStripMenuItem cursorPlay = new(Localizer.Get(lang, "TrayCursorPlay"))
+        {
+            Checked = settings.EnableCursorPlay
+        };
+        cursorPlay.Click += (_, _) => _host.SetCursorPlayEnabled(!_host.Settings.EnableCursorPlay);
+        _menu.Items.Add(cursorPlay);
+
         Forms.ToolStripMenuItem breakToggle = new($"{Localizer.Get(lang, "TrayBreakEnabled")} ({settings.BreakIntervalMinutes}m)")
         {
             Checked = settings.BreakReminderEnabled

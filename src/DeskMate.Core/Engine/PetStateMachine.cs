@@ -57,6 +57,21 @@ public sealed class PetStateMachine
     private int _climbDirection = -1;
     private double _climbTargetY;
 
+    // Window Rider + Shake-to-Fling state.
+    private nint _attachedWindowHwnd;
+    private ScreenRect _attachedWindowBounds;
+    private nint _winReattachIgnoreHwnd;
+    private double _winReattachCooldown;
+    private int _winShakeLastDir;
+    private int _winShakeReversals;
+    private double _winShakeResetTimer;
+
+    // Cursor Chase & Fast-Slash Dodge state.
+    private bool _chasingCursor;
+    private double _cursorChaseElapsed;
+    private double _cursorChaseCooldown;
+    private double _cursorDodgeCooldown;
+
     // Petting gesture accumulator (horizontal reversals over the pet while hovering).
     private double _lastHoverX;
     private double _lastHoverDelta;
@@ -81,6 +96,12 @@ public sealed class PetStateMachine
 
     /// <summary>Whether the currently active clip permits horizontal mirroring.</summary>
     public bool CurrentClipAllowsFlipX => _animation.AllowFlipX;
+
+    /// <summary>Window handle the pet is currently perched on, or zero if on taskbar/air.</summary>
+    public nint AttachedWindowHandle => _attachedWindowHwnd;
+
+    /// <summary>True on ticks where an attached application window moved.</summary>
+    public bool IsRidingMovingWindow { get; private set; }
 
     /// <summary>Bottom-center X coordinate in physical screen pixels.</summary>
     public double BottomCenterX => _x;
@@ -135,10 +156,19 @@ public sealed class PetStateMachine
 
     /// <summary>Advances physics, AI transitions, and frame playback.</summary>
     /// <returns>Current pose snapshot for rendering.</returns>
-    public PetPose Step(double dtSeconds, MonitorDescriptor monitor, IReadOnlyList<ScreenRect>? windowPlatforms = null)
+    public PetPose Step(
+        double dtSeconds,
+        MonitorDescriptor monitor,
+        IReadOnlyList<ScreenRect>? windowPlatforms = null,
+        IReadOnlyList<WindowPlatformInfo>? windowInfos = null,
+        WindowPlatformInfo? attachedWindowState = null,
+        CursorSnapshot? cursor = null)
     {
         // Clamp delta time to prevent teleporting after OS sleep/freeze.
         double dt = Math.Clamp(dtSeconds, 0.0, MaxDeltaSeconds);
+        IsRidingMovingWindow = false;
+        double dpi = Math.Max(0.5, monitor.DpiScale);
+        double margin = GetScaledHalfWidth(dpi);
 
         if (_pettingCooldown > 0)
         {
@@ -155,6 +185,35 @@ public sealed class PetStateMachine
             _impactDialogueCooldown = Math.Max(0, _impactDialogueCooldown - dt);
         }
 
+        if (_winReattachCooldown > 0)
+        {
+            _winReattachCooldown = Math.Max(0, _winReattachCooldown - dt);
+            if (_winReattachCooldown <= 0)
+            {
+                _winReattachIgnoreHwnd = nint.Zero;
+            }
+        }
+
+        if (_winShakeResetTimer > 0)
+        {
+            _winShakeResetTimer -= dt;
+            if (_winShakeResetTimer <= 0)
+            {
+                _winShakeReversals = 0;
+                _winShakeLastDir = 0;
+            }
+        }
+
+        if (_cursorChaseCooldown > 0)
+        {
+            _cursorChaseCooldown = Math.Max(0, _cursorChaseCooldown - dt);
+        }
+
+        if (_cursorDodgeCooldown > 0)
+        {
+            _cursorDodgeCooldown = Math.Max(0, _cursorDodgeCooldown - dt);
+        }
+
         if (_hoverResetTimer > 0)
         {
             _hoverResetTimer -= dt;
@@ -165,38 +224,64 @@ public sealed class PetStateMachine
             }
         }
 
+        UpdateAttachedWindowRider(dt, dpi, margin, monitor, windowInfos, attachedWindowState);
+
         _stateTimer += dt;
-        double dpi = Math.Max(0.5, monitor.DpiScale);
-        double margin = GetScaledHalfWidth(dpi);
+
+        if (TryHandleFastCursorDodge(dpi, margin, monitor, windowPlatforms, windowInfos, cursor))
+        {
+            _animation.Advance(dt);
+            return CurrentPose;
+        }
 
         switch (State)
         {
             case PetState.Idle:
-                EnsureOnSurfaceIfGravity(monitor, windowPlatforms);
+                EnsureOnSurfaceIfGravity(monitor, windowPlatforms, windowInfos);
                 if (State == PetState.Idle && _stateTimer >= _stateDuration)
                 {
-                    ChooseNextAutonomousState(monitor, windowPlatforms);
+                    ChooseNextAutonomousState(monitor, windowPlatforms, windowInfos, cursor);
                 }
                 break;
 
             case PetState.Walk:
                 if (_settings.MovementMode == MovementMode.Pinned)
                 {
+                    _chasingCursor = false;
                     EnterState(PetState.Idle);
                     break;
                 }
 
-                (double surfLeft, double surfRight, bool isTaskbar) = ResolveSurfaceHorizontalBounds(monitor, windowPlatforms);
+                (double surfLeft, double surfRight, bool isTaskbar) = ResolveSurfaceHorizontalBounds(monitor, windowPlatforms, windowInfos);
                 double minWalkX = surfLeft + margin;
                 double maxWalkX = Math.Max(minWalkX, surfRight - margin);
+
+                if (_chasingCursor)
+                {
+                    _cursorChaseElapsed += dt;
+                    if (cursor is { IsValid: true } c && Math.Abs(c.Y - _y) <= 320.0 * dpi)
+                    {
+                        double stopOffset = c.X >= _x ? -44.0 * dpi : 44.0 * dpi;
+                        _walkTargetX = Math.Clamp(c.X + stopOffset, minWalkX, maxWalkX);
+                    }
+                }
+
                 _walkTargetX = Math.Clamp(_walkTargetX, minWalkX, maxWalkX);
 
-                double speedPx = _settings.WalkSpeedDipPerSec * dpi;
+                double speedPx = _settings.WalkSpeedDipPerSec * dpi * (_chasingCursor ? 1.45 : 1.0);
                 double diff = _walkTargetX - _x;
-                if (Math.Abs(diff) <= Math.Max(2.0, speedPx * dt))
+                if (Math.Abs(diff) <= Math.Max(3.0, speedPx * dt) || (_chasingCursor && _cursorChaseElapsed >= 3.2))
                 {
                     _x = _walkTargetX;
                     _vx = 0;
+
+                    if (_chasingCursor)
+                    {
+                        _chasingCursor = false;
+                        PetState pounceState = HasSpecialClips && _random.NextDouble() < 0.45 ? PetState.Action : PetState.Happy;
+                        EnterState(pounceState, forceRestart: true);
+                        break;
+                    }
 
                     bool nearScreenLeft = isTaskbar && Math.Abs(_x - minWalkX) <= 8.0 * dpi;
                     bool nearScreenRight = isTaskbar && Math.Abs(_x - maxWalkX) <= 8.0 * dpi;
@@ -217,11 +302,11 @@ public sealed class PetStateMachine
                     _x = Math.Clamp(_x + (_vx * dt), minWalkX, maxWalkX);
                 }
 
-                EnsureOnSurfaceIfGravity(monitor, windowPlatforms);
+                EnsureOnSurfaceIfGravity(monitor, windowPlatforms, windowInfos);
                 break;
 
             case PetState.Sit:
-                EnsureOnSurfaceIfGravity(monitor, windowPlatforms);
+                EnsureOnSurfaceIfGravity(monitor, windowPlatforms, windowInfos);
                 if (State == PetState.Sit && _stateTimer >= _stateDuration)
                 {
                     ChoosePostSitState();
@@ -229,7 +314,7 @@ public sealed class PetStateMachine
                 break;
 
             case PetState.Sleep:
-                EnsureOnSurfaceIfGravity(monitor, windowPlatforms);
+                EnsureOnSurfaceIfGravity(monitor, windowPlatforms, windowInfos);
                 if (State == PetState.Sleep && _stateTimer >= _stateDuration)
                 {
                     EnterState(PetState.Idle);
@@ -280,14 +365,14 @@ public sealed class PetStateMachine
                 break;
 
             case PetState.Fall:
-                StepFallAndBounce(dt, dpi, margin, monitor, windowPlatforms);
+                StepFallAndBounce(dt, dpi, margin, monitor, windowPlatforms, windowInfos);
                 break;
 
             case PetState.Happy:
             case PetState.Surprised:
             case PetState.Action:
             case PetState.Wave:
-                EnsureOnSurfaceIfGravity(monitor, windowPlatforms);
+                EnsureOnSurfaceIfGravity(monitor, windowPlatforms, windowInfos);
                 bool animationDone = _animation.CurrentClipLoops
                     ? _stateTimer >= _stateDuration
                     : (_animation.IsOneShotCompleted && _stateTimer >= _stateDuration);
@@ -392,7 +477,11 @@ public sealed class PetStateMachine
     }
 
     /// <summary>Releases drag and either grabs a wall, launches with throw velocity &amp; spin, or settles cleanly.</summary>
-    public void EndDrag(MonitorDescriptor monitor, IReadOnlyList<ScreenRect>? windowPlatforms = null, double secondsSinceLastMove = 0.0)
+    public void EndDrag(
+        MonitorDescriptor monitor,
+        IReadOnlyList<ScreenRect>? windowPlatforms = null,
+        double secondsSinceLastMove = 0.0,
+        IReadOnlyList<WindowPlatformInfo>? windowInfos = null)
     {
         if (State != PetState.Drag)
         {
@@ -475,15 +564,16 @@ public sealed class PetStateMachine
                 return;
             }
 
-            if (_settings.PerchOnWindows && windowPlatforms is not null &&
+            if (_settings.PerchOnWindows && (windowPlatforms is not null || windowInfos is not null) &&
                 launchSpeed < 340.0 * dpi &&
-                TryFindLandingWindow(_y - 16.0, _y + 16.0, _x, halfW, monitor, windowPlatforms, out double snapY))
+                TryFindLandingWindow(_y - 16.0, _y + 16.0, _x, halfW, monitor, windowPlatforms, windowInfos, out double snapY, out WindowPlatformInfo snapWin))
             {
                 _y = snapY;
                 _vx = 0;
                 _vy = 0;
                 _rotationRad = 0;
                 _angularVelRad = 0;
+                AttachToWindow(snapWin);
                 EnterState(PetState.Idle, forceRestart: true);
                 PositionCommitted?.Invoke(_x, _y);
                 return;
@@ -630,7 +720,11 @@ public sealed class PetStateMachine
         ClampHorizontal(monitor);
     }
 
-    private void ChooseNextAutonomousState(MonitorDescriptor monitor, IReadOnlyList<ScreenRect>? windowPlatforms)
+    private void ChooseNextAutonomousState(
+        MonitorDescriptor monitor,
+        IReadOnlyList<ScreenRect>? windowPlatforms,
+        IReadOnlyList<WindowPlatformInfo>? windowInfos,
+        CursorSnapshot? cursor)
     {
         bool canSpecial = _settings.AllowIdleActions && HasSpecialClips;
         if (_settings.MovementMode == MovementMode.Pinned)
@@ -701,22 +795,38 @@ public sealed class PetStateMachine
 
         if (roll < walkProb)
         {
-            (double surfLeft, double surfRight, bool isTaskbar) = ResolveSurfaceHorizontalBounds(monitor, windowPlatforms);
-            double margin = GetScaledHalfWidth(monitor.DpiScale) + (16.0 * monitor.DpiScale);
+            (double surfLeft, double surfRight, bool isTaskbar) = ResolveSurfaceHorizontalBounds(monitor, windowPlatforms, windowInfos);
+            double dpi = Math.Max(0.5, monitor.DpiScale);
+            double margin = GetScaledHalfWidth(dpi) + (16.0 * dpi);
             double minX = surfLeft + margin;
             double maxX = Math.Max(minX, surfRight - margin);
             double span = maxX - minX;
             double climbBias = _settings.ActivityFrequency == ActivityFrequency.Lively ? 0.32 : 0.22;
 
+            // Playful Cursor Chase: if cursor is on this monitor nearby, occasionally sprint to tease beside it.
+            if (_settings.EnableCursorPlay &&
+                _cursorChaseCooldown <= 0 &&
+                cursor is { IsValid: true } c &&
+                c.X >= minX && c.X <= maxX &&
+                Math.Abs(c.Y - _y) <= 280.0 * dpi &&
+                Math.Abs(c.X - _x) >= 90.0 * dpi &&
+                _random.NextDouble() < 0.28)
+            {
+                double stopOffset = c.X >= _x ? -44.0 * dpi : 44.0 * dpi;
+                _walkTargetX = Math.Clamp(c.X + stopOffset, minX, maxX);
+                _chasingCursor = true;
+                _cursorChaseElapsed = 0;
+                _cursorChaseCooldown = 14.0;
+            }
             // Occasionally walk all the way to the screen edge to climb!
-            if (isTaskbar && CanStartWallClimb() && _random.NextDouble() < climbBias && span > 40)
+            else if (isTaskbar && CanStartWallClimb() && _random.NextDouble() < climbBias && span > 40)
             {
                 _walkTargetX = _x > (minX + span * 0.5) ? maxX : minX;
             }
             else
             {
                 _walkTargetX = span > 20 ? minX + (_random.NextDouble() * span) : minX;
-                if (Math.Abs(_walkTargetX - _x) < 40 * monitor.DpiScale && span > 100 * monitor.DpiScale)
+                if (Math.Abs(_walkTargetX - _x) < 40 * dpi && span > 100 * dpi)
                 {
                     _walkTargetX = _x > (minX + (span * 0.5)) ? minX + (span * 0.2) : maxX - (span * 0.2);
                 }
@@ -795,6 +905,14 @@ public sealed class PetStateMachine
     {
         State = newState;
         _stateTimer = 0;
+        if (newState != PetState.Walk)
+        {
+            _chasingCursor = false;
+        }
+        if (newState is PetState.Drag or PetState.Climb or PetState.Fall)
+        {
+            _attachedWindowHwnd = nint.Zero;
+        }
         if (newState is not (PetState.Drag or PetState.Fall))
         {
             _rotationRad = 0;
@@ -968,11 +1086,12 @@ public sealed class PetStateMachine
         double dpi,
         double margin,
         MonitorDescriptor monitor,
-        IReadOnlyList<ScreenRect>? windowPlatforms)
+        IReadOnlyList<ScreenRect>? windowPlatforms,
+        IReadOnlyList<WindowPlatformInfo>? windowInfos)
     {
         if (_isSlidingOnSurface)
         {
-            StepSurfaceSlide(dt, dpi, margin, monitor, windowPlatforms);
+            StepSurfaceSlide(dt, dpi, margin, monitor, windowPlatforms, windowInfos);
             return;
         }
 
@@ -1080,8 +1199,9 @@ public sealed class PetStateMachine
         }
 
         double landingY = 0;
-        bool hitWindow = _vy > 0 && _settings.PerchOnWindows && windowPlatforms is not null &&
-                         TryFindLandingWindow(prevY, _y, _x, margin, monitor, windowPlatforms, out landingY);
+        WindowPlatformInfo landedWin = default;
+        bool hitWindow = _vy > 0 && _settings.PerchOnWindows && (windowPlatforms is not null || windowInfos is not null) &&
+                         TryFindLandingWindow(prevY, _y, _x, margin, monitor, windowPlatforms, windowInfos, out landingY, out landedWin);
         if (hitWindow || _y >= monitor.WorkArea.Bottom)
         {
             double surfaceY = hitWindow ? landingY : monitor.WorkArea.Bottom;
@@ -1106,7 +1226,7 @@ public sealed class PetStateMachine
             }
             else
             {
-                FinishLanding();
+                FinishLanding(hitWindow ? landedWin : null);
             }
         }
     }
@@ -1116,7 +1236,8 @@ public sealed class PetStateMachine
         double dpi,
         double margin,
         MonitorDescriptor monitor,
-        IReadOnlyList<ScreenRect>? windowPlatforms)
+        IReadOnlyList<ScreenRect>? windowPlatforms,
+        IReadOnlyList<WindowPlatformInfo>? windowInfos)
     {
         double frictionStep = GroundFrictionDipPerSec2 * dpi * dt;
         if (Math.Abs(_vx) <= frictionStep)
@@ -1153,22 +1274,11 @@ public sealed class PetStateMachine
         }
 
         // Check if we slid off a floating window top back into mid-air.
+        WindowPlatformInfo? currentWin = null;
         if (_y < monitor.WorkArea.Bottom - 4)
         {
-            bool stillOnWindow = false;
-            if (_settings.PerchOnWindows && windowPlatforms is not null)
-            {
-                foreach (ScreenRect plat in windowPlatforms)
-                {
-                    if (Math.Abs(_y - plat.Top) <= 6.0 && _x >= plat.Left + margin - 6 && _x <= plat.Right - margin + 6)
-                    {
-                        stillOnWindow = true;
-                        break;
-                    }
-                }
-            }
-
-            if (!stillOnWindow)
+            currentWin = FindSupportedWindowPlatform(_x, _y, margin, windowPlatforms, windowInfos);
+            if (currentWin is null)
             {
                 _isSlidingOnSurface = false;
                 return;
@@ -1177,7 +1287,7 @@ public sealed class PetStateMachine
 
         if (Math.Abs(_vx) <= 35.0 * dpi)
         {
-            FinishLanding();
+            FinishLanding(currentWin);
         }
     }
 
@@ -1203,7 +1313,7 @@ public sealed class PetStateMachine
         return false;
     }
 
-    private void FinishLanding()
+    private void FinishLanding(WindowPlatformInfo? windowInfo = null)
     {
         bool hardImpact = _bounceCountThisFall >= 2;
         _vx = 0;
@@ -1222,7 +1332,198 @@ public sealed class PetStateMachine
             EnterState(PetState.Idle);
         }
 
+        if (windowInfo is WindowPlatformInfo w && w.Handle != nint.Zero)
+        {
+            AttachToWindow(w);
+        }
+
         PositionCommitted?.Invoke(_x, _y);
+    }
+
+    private void AttachToWindow(WindowPlatformInfo win)
+    {
+        _attachedWindowHwnd = win.Handle;
+        _attachedWindowBounds = win.Bounds;
+        _winShakeReversals = 0;
+        _winShakeLastDir = 0;
+        _winShakeResetTimer = 0;
+    }
+
+    private void UpdateAttachedWindowRider(
+        double dt,
+        double dpi,
+        double margin,
+        MonitorDescriptor monitor,
+        IReadOnlyList<WindowPlatformInfo>? windowInfos,
+        WindowPlatformInfo? attachedWindowState)
+    {
+        if (_attachedWindowHwnd == nint.Zero)
+        {
+            return;
+        }
+
+        if (!_settings.PerchOnWindows ||
+            _settings.MovementMode != MovementMode.FreeRoam ||
+            _y >= monitor.WorkArea.Bottom - 4 ||
+            State is PetState.Drag or PetState.Fall or PetState.Climb)
+        {
+            _attachedWindowHwnd = nint.Zero;
+            return;
+        }
+
+        WindowPlatformInfo? live = null;
+        if (attachedWindowState is WindowPlatformInfo explicitState)
+        {
+            if (explicitState.Handle != _attachedWindowHwnd)
+            {
+                // Window disappeared, minimized, or maximized.
+                _attachedWindowHwnd = nint.Zero;
+                return;
+            }
+            live = explicitState;
+        }
+        else if (windowInfos is not null)
+        {
+            foreach (WindowPlatformInfo w in windowInfos)
+            {
+                if (w.Handle == _attachedWindowHwnd)
+                {
+                    live = w;
+                    break;
+                }
+            }
+
+            if (live is null)
+            {
+                _attachedWindowHwnd = nint.Zero;
+                return;
+            }
+        }
+        else
+        {
+            return;
+        }
+
+        ScreenRect newRect = live.Value.Bounds;
+        double winDx = newRect.Left - _attachedWindowBounds.Left;
+        double winDy = newRect.Top - _attachedWindowBounds.Top;
+        _attachedWindowBounds = newRect;
+
+        if (Math.Abs(winDx) < 0.01 && Math.Abs(winDy) < 0.01)
+        {
+            return;
+        }
+
+        IsRidingMovingWindow = true;
+        _x += winDx;
+        _y = newRect.Top;
+        if (State == PetState.Walk)
+        {
+            _walkTargetX += winDx;
+        }
+
+        double minWinX = newRect.Left + margin;
+        double maxWinX = Math.Max(minWinX, newRect.Right - margin);
+        _x = Math.Clamp(_x, minWinX, maxWinX);
+        ClampHorizontal(monitor);
+
+        if (dt > 0.002 && _settings.EnableGravity && _settings.EnableThrowBounce)
+        {
+            double winVx = winDx / dt;
+            double winVy = winDy / dt;
+            double absVx = Math.Abs(winVx);
+
+            if (absVx >= 650.0 * dpi)
+            {
+                int dir = Math.Sign(winVx);
+                if (_winShakeLastDir != 0 && dir != _winShakeLastDir)
+                {
+                    _winShakeReversals++;
+                }
+                _winShakeLastDir = dir;
+                _winShakeResetTimer = 0.42;
+            }
+
+            bool violentVerticalSnap = Math.Abs(winVy) >= 1150.0 * dpi;
+            if (_winShakeReversals >= 2 || violentVerticalSnap)
+            {
+                _winReattachIgnoreHwnd = _attachedWindowHwnd;
+                _winReattachCooldown = 0.55;
+                _attachedWindowHwnd = nint.Zero;
+                _winShakeReversals = 0;
+                _winShakeLastDir = 0;
+
+                _vx = (winVx * 0.72) + ((_random.NextDouble() - 0.5) * 380.0 * dpi);
+                _vy = -Math.Clamp(440.0 * dpi + (absVx * 0.35), 440.0 * dpi, 1150.0 * dpi);
+                _angularVelRad = Math.Sign(Math.Abs(_vx) > 20 ? _vx : 1) * Math.Clamp(Math.Abs(_vx) / (145.0 * dpi), 5.0, 19.0);
+                EnterState(PetState.Fall, forceRestart: true);
+                InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.Drag));
+            }
+        }
+    }
+
+    private bool TryHandleFastCursorDodge(
+        double dpi,
+        double margin,
+        MonitorDescriptor monitor,
+        IReadOnlyList<ScreenRect>? windowPlatforms,
+        IReadOnlyList<WindowPlatformInfo>? windowInfos,
+        CursorSnapshot? cursor)
+    {
+        if (!_settings.EnableCursorPlay ||
+            _settings.MovementMode != MovementMode.FreeRoam ||
+            _cursorDodgeCooldown > 0 ||
+            _chasingCursor ||
+            cursor is not { IsValid: true } c)
+        {
+            return false;
+        }
+
+        if (State is not (PetState.Idle or PetState.Sit or PetState.Walk or PetState.Action))
+        {
+            return false;
+        }
+
+        if (c.SpeedPxPerSec < 1650.0 * dpi)
+        {
+            return false;
+        }
+
+        double spriteTop = _y - (_manifest.FrameHeight * _settings.Scale * dpi * _manifest.Anchor.Y);
+        double proximityX = Math.Max(42.0 * dpi, margin * 1.45);
+        if (Math.Abs(c.X - _x) > proximityX || c.Y > _y + (12.0 * dpi) || c.Y < spriteTop)
+        {
+            return false;
+        }
+
+        _cursorDodgeCooldown = 4.5;
+        double awayDir = c.X <= _x ? 1.0 : -1.0;
+
+        (double surfLeft, double surfRight, _) = ResolveSurfaceHorizontalBounds(monitor, windowPlatforms, windowInfos);
+        double minX = surfLeft + margin;
+        double maxX = Math.Max(minX, surfRight - margin);
+        if ((awayDir < 0 && _x - (75.0 * dpi) < minX) || (awayDir > 0 && _x + (75.0 * dpi) > maxX))
+        {
+            awayDir = -awayDir;
+        }
+
+        FacingRight = awayDir < 0;
+
+        if (_settings.EnableGravity)
+        {
+            _vx = awayDir * 420.0 * dpi;
+            _vy = -280.0 * dpi;
+            _angularVelRad = awayDir * 2.4;
+            EnterState(PetState.Fall, forceRestart: true);
+        }
+        else
+        {
+            _x = Math.Clamp(_x + (awayDir * 68.0 * dpi), minX, maxX);
+            EnterState(PetState.Surprised, forceRestart: true);
+        }
+
+        InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.Click));
+        return true;
     }
 
     private void TryTriggerImpactReaction(double impactSpeedPxPerSec, double dpi)
@@ -1322,57 +1623,149 @@ public sealed class PetStateMachine
 
     private (double Left, double Right, bool IsTaskbar) ResolveSurfaceHorizontalBounds(
         MonitorDescriptor monitor,
-        IReadOnlyList<ScreenRect>? windowPlatforms)
+        IReadOnlyList<ScreenRect>? windowPlatforms,
+        IReadOnlyList<WindowPlatformInfo>? windowInfos)
     {
-        if (_y < monitor.WorkArea.Bottom - 6 && _settings.PerchOnWindows && windowPlatforms is not null)
+        if (_y < monitor.WorkArea.Bottom - 6 && _settings.PerchOnWindows)
         {
             double margin = GetScaledHalfWidth(monitor.DpiScale);
-            foreach (ScreenRect plat in windowPlatforms)
+            if (_attachedWindowHwnd != nint.Zero &&
+                Math.Abs(_y - _attachedWindowBounds.Top) <= 6.0 &&
+                _x >= _attachedWindowBounds.Left + margin - 6 &&
+                _x <= _attachedWindowBounds.Right - margin + 6)
             {
-                if (Math.Abs(_y - plat.Top) <= 6.0 && _x >= plat.Left + margin - 6 && _x <= plat.Right - margin + 6)
-                {
-                    return (plat.Left, plat.Right, false);
-                }
+                return (_attachedWindowBounds.Left, _attachedWindowBounds.Right, false);
+            }
+
+            WindowPlatformInfo? found = FindSupportedWindowPlatform(_x, _y, margin, windowPlatforms, windowInfos);
+            if (found is WindowPlatformInfo w)
+            {
+                return (w.Bounds.Left, w.Bounds.Right, false);
             }
         }
 
         return (monitor.WorkArea.Left, monitor.WorkArea.Right, true);
     }
 
-    private static bool TryFindLandingWindow(
+    private WindowPlatformInfo? FindSupportedWindowPlatform(
+        double x,
+        double y,
+        double margin,
+        IReadOnlyList<ScreenRect>? windowPlatforms,
+        IReadOnlyList<WindowPlatformInfo>? windowInfos)
+    {
+        if (!_settings.PerchOnWindows)
+        {
+            return null;
+        }
+
+        if (_attachedWindowHwnd != nint.Zero &&
+            Math.Abs(y - _attachedWindowBounds.Top) <= 6.0 &&
+            x >= _attachedWindowBounds.Left + margin - 6 &&
+            x <= _attachedWindowBounds.Right - margin + 6)
+        {
+            return new WindowPlatformInfo(_attachedWindowHwnd, _attachedWindowBounds);
+        }
+
+        if (windowInfos is not null)
+        {
+            foreach (WindowPlatformInfo info in windowInfos)
+            {
+                if (info.Handle != nint.Zero && info.Handle == _winReattachIgnoreHwnd && _winReattachCooldown > 0)
+                {
+                    continue;
+                }
+
+                ScreenRect plat = info.Bounds;
+                if (Math.Abs(y - plat.Top) <= 6.0 && x >= plat.Left + margin - 6 && x <= plat.Right - margin + 6)
+                {
+                    return info;
+                }
+            }
+
+            return null;
+        }
+
+        if (windowPlatforms is not null)
+        {
+            foreach (ScreenRect plat in windowPlatforms)
+            {
+                if (Math.Abs(y - plat.Top) <= 6.0 && x >= plat.Left + margin - 6 && x <= plat.Right - margin + 6)
+                {
+                    return new WindowPlatformInfo(nint.Zero, plat);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private bool TryFindLandingWindow(
         double prevY,
         double newY,
         double x,
         double margin,
         MonitorDescriptor monitor,
-        IReadOnlyList<ScreenRect> windowPlatforms,
-        out double landingY)
+        IReadOnlyList<ScreenRect>? windowPlatforms,
+        IReadOnlyList<WindowPlatformInfo>? windowInfos,
+        out double landingY,
+        out WindowPlatformInfo matchedInfo)
     {
-        foreach (ScreenRect plat in windowPlatforms)
+        if (windowInfos is not null)
         {
-            if (plat.Top < monitor.WorkArea.Top + 40 || plat.Top >= monitor.WorkArea.Bottom - 20)
+            foreach (WindowPlatformInfo info in windowInfos)
             {
-                continue;
+                if (info.Handle != nint.Zero && info.Handle == _winReattachIgnoreHwnd && _winReattachCooldown > 0)
+                {
+                    continue;
+                }
+
+                ScreenRect plat = info.Bounds;
+                if (plat.Top < monitor.WorkArea.Top + 40 || plat.Top >= monitor.WorkArea.Bottom - 20 || plat.Width < margin * 2.5)
+                {
+                    continue;
+                }
+
+                if (x >= plat.Left + margin && x <= plat.Right - margin && prevY <= plat.Top + 6.0 && newY >= plat.Top)
+                {
+                    landingY = plat.Top;
+                    matchedInfo = info;
+                    return true;
+                }
             }
 
-            if (plat.Width < margin * 2.5)
-            {
-                continue;
-            }
+            landingY = 0;
+            matchedInfo = default;
+            return false;
+        }
 
-            if (x >= plat.Left + margin && x <= plat.Right - margin &&
-                prevY <= plat.Top + 6.0 && newY >= plat.Top)
+        if (windowPlatforms is not null)
+        {
+            foreach (ScreenRect plat in windowPlatforms)
             {
-                landingY = plat.Top;
-                return true;
+                if (plat.Top < monitor.WorkArea.Top + 40 || plat.Top >= monitor.WorkArea.Bottom - 20 || plat.Width < margin * 2.5)
+                {
+                    continue;
+                }
+
+                if (x >= plat.Left + margin && x <= plat.Right - margin && prevY <= plat.Top + 6.0 && newY >= plat.Top)
+                {
+                    landingY = plat.Top;
+                    matchedInfo = new WindowPlatformInfo(nint.Zero, plat);
+                    return true;
+                }
             }
         }
 
         landingY = 0;
+        matchedInfo = default;
         return false;
     }
 
-    private void EnsureOnSurfaceIfGravity(MonitorDescriptor monitor, IReadOnlyList<ScreenRect>? windowPlatforms)
+    private void EnsureOnSurfaceIfGravity(
+        MonitorDescriptor monitor,
+        IReadOnlyList<ScreenRect>? windowPlatforms,
+        IReadOnlyList<WindowPlatformInfo>? windowInfos)
     {
         if (_settings.MovementMode != MovementMode.FreeRoam || !_settings.EnableGravity)
         {
@@ -1381,21 +1774,25 @@ public sealed class PetStateMachine
 
         if (_y >= monitor.WorkArea.Bottom - 2)
         {
+            _attachedWindowHwnd = nint.Zero;
             return;
         }
 
-        if (_settings.PerchOnWindows && windowPlatforms is not null)
+        if (_settings.PerchOnWindows)
         {
             double margin = GetScaledHalfWidth(monitor.DpiScale);
-            foreach (ScreenRect plat in windowPlatforms)
+            WindowPlatformInfo? found = FindSupportedWindowPlatform(_x, _y, margin, windowPlatforms, windowInfos);
+            if (found is WindowPlatformInfo w)
             {
-                if (Math.Abs(_y - plat.Top) <= 6.0 && _x >= plat.Left + margin - 6 && _x <= plat.Right - margin + 6)
+                if (_attachedWindowHwnd == nint.Zero && w.Handle != nint.Zero)
                 {
-                    return;
+                    AttachToWindow(w);
                 }
+                return;
             }
         }
 
+        _attachedWindowHwnd = nint.Zero;
         EnterState(PetState.Fall);
     }
 

@@ -84,4 +84,15 @@ public interface IScreenService
 
     /// <summary>Returns visible top-level non-maximized window bounds on the given monitor in Z-order (top to bottom).</summary>
     IReadOnlyList<ScreenRect> GetVisibleWindowPlatforms(MonitorDescriptor monitor);
+
+    /// <summary>Returns visible top-level non-maximized window handles and bounds on the given monitor.</summary>
+    IReadOnlyList<WindowPlatformInfo> GetVisibleWindowPlatformInfos(MonitorDescriptor monitor) =>
+        GetVisibleWindowPlatforms(monitor).Select(r => new WindowPlatformInfo(nint.Zero, r)).ToList();
+
+    /// <summary>Reads live physical bounds of a previously attached window handle, or false if closed/minimized/maximized.</summary>
+    bool TryGetWindowBounds(nint windowHandle, out ScreenRect bounds)
+    {
+        bounds = default;
+        return false;
+    }
 }

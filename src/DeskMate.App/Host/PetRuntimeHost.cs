@@ -66,7 +66,11 @@ public sealed class PetRuntimeHost : IDisposable
 
     private double _bubbleRemainingSeconds;
     private bool _bubbleIsBreak;
-    private IReadOnlyList<ScreenRect> _windowPlatforms = [];
+    private IReadOnlyList<WindowPlatformInfo> _windowInfos = [];
+    private bool _hasLastCursorPos;
+    private int _lastCursorX;
+    private int _lastCursorY;
+    private double _recentWindowRideBoostSec;
     private bool _hiddenByFullscreen;
     private double _fullscreenCheckAccum;
     private double _dragLastCursorTime;
@@ -297,6 +301,13 @@ public sealed class PetRuntimeHost : IDisposable
         StateOrSettingsChanged?.Invoke();
     }
 
+    public void SetCursorPlayEnabled(bool enabled)
+    {
+        _settings.EnableCursorPlay = enabled;
+        SaveSettings();
+        StateOrSettingsChanged?.Invoke();
+    }
+
     public void SetBreakReminderEnabled(bool enabled)
     {
         _settings.BreakReminderEnabled = enabled;
@@ -434,8 +445,8 @@ public sealed class PetRuntimeHost : IDisposable
         {
             double sinceMove = Math.Max(0.0, _wallClock.Elapsed.TotalSeconds - _dragLastCursorTime);
             _activeMonitor = _screenService.GetMonitorAt((int)Math.Round(_fsm.BottomCenterX), (int)Math.Round(_fsm.BottomCenterY));
-            _windowPlatforms = _settings.PerchOnWindows ? _screenService.GetVisibleWindowPlatforms(_activeMonitor) : [];
-            _fsm.EndDrag(_activeMonitor, _windowPlatforms, sinceMove);
+            _windowInfos = _settings.PerchOnWindows ? _screenService.GetVisibleWindowPlatformInfos(_activeMonitor) : [];
+            _fsm.EndDrag(_activeMonitor, null, sinceMove, _windowInfos);
             PresentCurrentPose(force: true);
         };
 
@@ -546,7 +557,7 @@ public sealed class PetRuntimeHost : IDisposable
         }
 
         PetState state = _fsm.State;
-        if (state is PetState.Idle or PetState.Sit or PetState.Sleep)
+        if (state is PetState.Idle or PetState.Sit or PetState.Sleep && _recentWindowRideBoostSec <= 0)
         {
             _timerPrecision.SetActive(false);
             // Idle/Sit/Sleep wake at 2x clip cadence to save power while staying smooth.
@@ -571,8 +582,8 @@ public sealed class PetRuntimeHost : IDisposable
             UpdateFullscreenVisibility();
             if (!_hiddenByFullscreen)
             {
-                _windowPlatforms = _settings.PerchOnWindows
-                    ? _screenService.GetVisibleWindowPlatforms(_activeMonitor)
+                _windowInfos = _settings.PerchOnWindows
+                    ? _screenService.GetVisibleWindowPlatformInfos(_activeMonitor)
                     : [];
                 _petWindow.EnsureTopmost();
                 _bubbleWindow.EnsureTopmost();
@@ -594,7 +605,46 @@ public sealed class PetRuntimeHost : IDisposable
 
         if (!_hiddenByFullscreen)
         {
-            _fsm.Step(dt, _activeMonitor, _windowPlatforms);
+            WindowPlatformInfo? attachedWindowState = null;
+            nint attachedHwnd = _fsm.AttachedWindowHandle;
+            if (attachedHwnd != nint.Zero)
+            {
+                attachedWindowState = _settings.PerchOnWindows && _screenService.TryGetWindowBounds(attachedHwnd, out ScreenRect liveBounds)
+                    ? new WindowPlatformInfo(attachedHwnd, liveBounds)
+                    : new WindowPlatformInfo(nint.Zero, default);
+            }
+
+            CursorSnapshot? cursorSnapshot = null;
+            if (_settings.EnableCursorPlay && WindowsScreenService.TryGetCursorPosition(out int cx, out int cy))
+            {
+                double speed = 0;
+                if (_hasLastCursorPos && dt > 0.001)
+                {
+                    double dx = cx - _lastCursorX;
+                    double dy = cy - _lastCursorY;
+                    speed = Math.Sqrt((dx * dx) + (dy * dy)) / dt;
+                }
+
+                _lastCursorX = cx;
+                _lastCursorY = cy;
+                _hasLastCursorPos = true;
+                cursorSnapshot = new CursorSnapshot(cx, cy, speed, IsValid: true);
+            }
+            else
+            {
+                _hasLastCursorPos = false;
+            }
+
+            _fsm.Step(dt, _activeMonitor, null, _windowInfos, attachedWindowState, cursorSnapshot);
+            if (_fsm.IsRidingMovingWindow)
+            {
+                _recentWindowRideBoostSec = 0.45;
+            }
+            else if (_recentWindowRideBoostSec > 0)
+            {
+                _recentWindowRideBoostSec = Math.Max(0, _recentWindowRideBoostSec - dt);
+            }
+
             PresentCurrentPose(force: false);
 
             if (_bubbleRemainingSeconds > 0)
