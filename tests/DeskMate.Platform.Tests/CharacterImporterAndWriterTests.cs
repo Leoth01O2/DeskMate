@@ -152,6 +152,38 @@ public sealed class CharacterImporterAndWriterTests
         }
     }
 
+    [Fact]
+    public unsafe void PersistentDibSurface_BlitFrameWithRotationAndFlip_PreservesOpaqueCenterAndTransparency()
+    {
+        const int size = 64;
+        byte[] src = new byte[size * size * 4];
+        // Draw solid orange 20x20 square in center (22..42)
+        for (int y = 22; y < 42; y++)
+        {
+            for (int x = 22; x < 42; x++)
+            {
+                int i = ((y * size) + x) * 4;
+                src[i] = 40;
+                src[i + 1] = 140;
+                src[i + 2] = 250;
+                src[i + 3] = 255;
+            }
+        }
+
+        using PersistentDibSurface surface = new();
+        surface.EnsureSize(size, size);
+        surface.BlitFrame(src, flipHorizontal: true, rotationRadians: Math.PI / 4.0, smoothSampling: true);
+
+        byte* ptr = (byte*)surface.BitsPointer;
+        Assert.NotEqual(nint.Zero, (nint)ptr);
+
+        // Center pixel stays opaque while corner stays transparent after 45-degree rotation.
+        int centerAlpha = ptr[(((size / 2) * size) + (size / 2)) * 4 + 3];
+        int cornerAlpha = ptr[3];
+        Assert.True(centerAlpha >= 240);
+        Assert.Equal(0, cornerAlpha);
+    }
+
     private static ImportedAnimationClip CreateSolidClip(int frames, Color color, bool allowFlipX)
     {
         List<Bitmap> list = [];

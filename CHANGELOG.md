@@ -2,6 +2,16 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.5.0] - 2026-12-03
+
+### Added
+- **2D Throw, Tumble Spin, 4-Wall Ricochet & Edge-Catch Physics (All Built-In & Custom Characters):**
+  - Added circular cursor-velocity sampling (`ComputeThrowVelocity`, up to `4200 DIP/s` scaled by DPI) and dynamic drag tilt in `PetStateMachine` (`UpdateDrag` / `EndDrag`), replacing the old `1200 px/s` cap and `60ms` reset cutoff.
+  - Added realistic multi-surface bouncing across Left/Right screen edges, Top ceiling (`WorkArea.Top`), Taskbar floor, and visible window tops (`windowPlatforms`), plus horizontal surface skidding with ground friction and dizzy `Surprised` reaction on hard impacts.
+  - Added mid-air spin/rotation (`PetPose.RotationRadians`) rendered via zero-allocation premultiplied PBGRA affine rotation inside `PersistentDibSurface.BlitFrame`, with live rotated pixel hit-testing directly from `_surface.BitsPointer` in `LayeredSpriteWindow`.
+  - Added slow-speed wall-edge catch after bouncing (`TryCatchWallFromBounce`) with bidirectional edge climbing (`_climbDirection`: crawl up or down along monitor borders).
+  - Added `EnableThrowBounce` setting (`SchemaVersion = 5` migration) and toggle checkbox in the *Behavior* settings page.
+
 ## [1.4.1] - 2026-12-02
 
 ### Fixed

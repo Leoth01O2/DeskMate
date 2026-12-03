@@ -15,12 +15,21 @@ public sealed record PetInteractionEvent(DialogueCategory Category, bool IsBreak
 public sealed class PetStateMachine
 {
     private const double MaxDeltaSeconds = 0.10;
-    private const double GravityDipPerSec2 = 1650.0;
-    private const double MaxFallSpeedDipPerSec = 1200.0;
+    private const double GravityDipPerSec2 = 1750.0;
+    private const double MaxFallSpeedDipPerSec = 4200.0;
+    private const double MaxThrowSpeedDipPerSec = 4200.0;
+    private const double DragSampleWindowSeconds = 0.095;
+    private const double WallBounceRestitution = 0.74;
+    private const double CeilingBounceRestitution = 0.64;
+    private const double FloorBounceRestitution = 0.50;
+    private const double MinVerticalBounceDipPerSec = 310.0;
+    private const double GroundFrictionDipPerSec2 = 1150.0;
+    private const double WallCatchMaxSpeedDipPerSec = 380.0;
     private const double PettingWindowSeconds = 0.85;
 
     private readonly IRandomSource _random;
     private readonly AnimationPlayer _animation = new();
+    private readonly (double X, double Y, double TimeSec)[] _dragSamples = new (double, double, double)[12];
 
     private CharacterManifest _manifest;
     private AppSettings _settings;
@@ -29,13 +38,23 @@ public sealed class PetStateMachine
     private double _y;
     private double _vx;
     private double _vy;
+    private double _rotationRad;
+    private double _angularVelRad;
+    private bool _isSlidingOnSurface;
+    private int _bounceCountThisFall;
+    private double _justWallHoppedCooldown;
+    private double _impactDialogueCooldown;
     private double _walkTargetX;
     private double _stateTimer;
     private double _stateDuration;
     private double _dragOffsetX;
     private double _dragOffsetY;
     private double _dragDirAccumX;
+    private double _dragElapsedSec;
+    private int _dragSampleHead;
+    private int _dragSampleCount;
     private bool _climbRightWall;
+    private int _climbDirection = -1;
     private double _climbTargetY;
 
     // Petting gesture accumulator (horizontal reversals over the pet while hovering).
@@ -126,6 +145,16 @@ public sealed class PetStateMachine
             _pettingCooldown = Math.Max(0, _pettingCooldown - dt);
         }
 
+        if (_justWallHoppedCooldown > 0)
+        {
+            _justWallHoppedCooldown = Math.Max(0, _justWallHoppedCooldown - dt);
+        }
+
+        if (_impactDialogueCooldown > 0)
+        {
+            _impactDialogueCooldown = Math.Max(0, _impactDialogueCooldown - dt);
+        }
+
         if (_hoverResetTimer > 0)
         {
             _hoverResetTimer -= dt;
@@ -214,47 +243,44 @@ public sealed class PetStateMachine
                     ? monitor.WorkArea.Right - edgeInset
                     : monitor.WorkArea.Left + edgeInset;
                 FacingRight = _climbRightWall;
-                _y -= climbSpeedPx * dt;
+                _y += _climbDirection * climbSpeedPx * dt;
 
-                double topLimit = monitor.WorkArea.Top + GetScaledHalfHeight(dpi) * 1.4;
-                if (_y <= Math.Max(_climbTargetY, topLimit) || _stateTimer >= _stateDuration)
+                if (_climbDirection > 0)
                 {
-                    // Hop gracefully inward off the wall back toward windows/taskbar.
-                    _vx = (_climbRightWall ? -1.0 : 1.0) * 165.0 * dpi;
-                    _vy = -120.0 * dpi;
-                    FacingRight = !_climbRightWall;
-                    EnterState(PetState.Fall, forceRestart: true);
+                    if (_y >= monitor.WorkArea.Bottom)
+                    {
+                        _y = monitor.WorkArea.Bottom;
+                        _vx = 0;
+                        _vy = 0;
+                        EnterState(PetState.Idle);
+                        PositionCommitted?.Invoke(_x, _y);
+                    }
+                    else if (_y >= _climbTargetY || _stateTimer >= _stateDuration)
+                    {
+                        _vx = (_climbRightWall ? -1.0 : 1.0) * 145.0 * dpi;
+                        _vy = -90.0 * dpi;
+                        _justWallHoppedCooldown = 0.45;
+                        FacingRight = !_climbRightWall;
+                        EnterState(PetState.Fall, forceRestart: true);
+                    }
+                }
+                else
+                {
+                    double topLimit = monitor.WorkArea.Top + GetScaledHalfHeight(dpi) * 1.4;
+                    if (_y <= Math.Max(_climbTargetY, topLimit) || _stateTimer >= _stateDuration)
+                    {
+                        // Hop gracefully inward off the wall back toward windows/taskbar.
+                        _vx = (_climbRightWall ? -1.0 : 1.0) * 165.0 * dpi;
+                        _vy = -120.0 * dpi;
+                        _justWallHoppedCooldown = 0.45;
+                        FacingRight = !_climbRightWall;
+                        EnterState(PetState.Fall, forceRestart: true);
+                    }
                 }
                 break;
 
             case PetState.Fall:
-                double gravityPx = GravityDipPerSec2 * dpi;
-                double maxFallPx = MaxFallSpeedDipPerSec * dpi;
-                double prevY = _y;
-
-                _vx *= Math.Pow(0.25, dt);
-                _vy = Math.Min(maxFallPx, _vy + (gravityPx * dt));
-                _x += _vx * dt;
-                _y += _vy * dt;
-
-                ClampHorizontal(monitor);
-
-                if (_vy > 0 && _settings.PerchOnWindows && windowPlatforms is not null && TryFindLandingWindow(prevY, _y, _x, margin, monitor, windowPlatforms, out double landingY))
-                {
-                    _y = landingY;
-                    _vx = 0;
-                    _vy = 0;
-                    EnterState(PetState.Idle);
-                    PositionCommitted?.Invoke(_x, _y);
-                }
-                else if (_y >= monitor.WorkArea.Bottom)
-                {
-                    _y = monitor.WorkArea.Bottom;
-                    _vx = 0;
-                    _vy = 0;
-                    EnterState(PetState.Idle);
-                    PositionCommitted?.Invoke(_x, _y);
-                }
+                StepFallAndBounce(dt, dpi, margin, monitor, windowPlatforms);
                 break;
 
             case PetState.Happy:
@@ -290,7 +316,8 @@ public sealed class PetStateMachine
         _animation.CurrentFrameIndex,
         _animation.CurrentRow,
         _animation.CurrentColumn,
-        _animation.CurrentSheet);
+        _animation.CurrentSheet,
+        _rotationRad);
 
     /// <summary>Begins dragging from cursor screen coordinate.</summary>
     public void StartDrag(double cursorX, double cursorY)
@@ -298,8 +325,16 @@ public sealed class PetStateMachine
         _dragOffsetX = _x - cursorX;
         _dragOffsetY = _y - cursorY;
         _dragDirAccumX = 0;
+        _dragElapsedSec = 0;
+        _dragSampleHead = 0;
+        _dragSampleCount = 0;
         _vx = 0;
         _vy = 0;
+        _rotationRad = 0;
+        _angularVelRad = 0;
+        _isSlidingOnSurface = false;
+        _bounceCountThisFall = 0;
+        RecordDragSample(_x, _y, 0);
         EnterState(PetState.Drag, forceRestart: true);
         InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.Drag));
     }
@@ -316,14 +351,28 @@ public sealed class PetStateMachine
         double newY = cursorY + _dragOffsetY;
         double dx = newX - _x;
         double dy = newY - _y;
+        double safeDt = Math.Clamp(dtSeconds, 0.0005, 0.25);
+        _dragElapsedSec += safeDt;
 
         if (dtSeconds > 0.0005)
         {
-            double instVx = Math.Clamp(dx / dtSeconds, -1200, 1200);
-            double instVy = Math.Clamp(dy / dtSeconds, -1200, 1200);
-            double alpha = 1.0 - Math.Exp(-dtSeconds * 16.0);
+            double maxInst = _settings.EnableThrowBounce ? MaxThrowSpeedDipPerSec * 2.0 : 1200.0;
+            double instVx = Math.Clamp(dx / dtSeconds, -maxInst, maxInst);
+            double instVy = Math.Clamp(dy / dtSeconds, -maxInst, maxInst);
+            double alpha = 1.0 - Math.Exp(-dtSeconds * 22.0);
             _vx += (instVx - _vx) * alpha;
             _vy += (instVy - _vy) * alpha;
+
+            if (_settings.EnableThrowBounce)
+            {
+                double targetTilt = Math.Clamp(_vx / 2800.0, -0.45, 0.45);
+                double tiltAlpha = 1.0 - Math.Exp(-safeDt * 18.0);
+                _rotationRad += (targetTilt - _rotationRad) * tiltAlpha;
+            }
+            else
+            {
+                _rotationRad = 0;
+            }
 
             if (Math.Abs(dx) > 0.5)
             {
@@ -339,9 +388,10 @@ public sealed class PetStateMachine
 
         _x = newX;
         _y = newY;
+        RecordDragSample(newX, newY, _dragElapsedSec);
     }
 
-    /// <summary>Releases drag and either grabs a wall, falls to a window/floor, or stays pinned.</summary>
+    /// <summary>Releases drag and either grabs a wall, launches with throw velocity &amp; spin, or settles cleanly.</summary>
     public void EndDrag(MonitorDescriptor monitor, IReadOnlyList<ScreenRect>? windowPlatforms = null, double secondsSinceLastMove = 0.0)
     {
         if (State != PetState.Drag)
@@ -349,18 +399,52 @@ public sealed class PetStateMachine
             return;
         }
 
-        if (secondsSinceLastMove > 0.06)
+        double dpi = Math.Max(0.5, monitor.DpiScale);
+        _isSlidingOnSurface = false;
+        _bounceCountThisFall = 0;
+
+        if (!_settings.EnableThrowBounce || _settings.MovementMode != MovementMode.FreeRoam)
         {
             _vx = 0;
             _vy = 0;
+            _rotationRad = 0;
+            _angularVelRad = 0;
+        }
+        else if (secondsSinceLastMove > 0.14)
+        {
+            _vx = 0;
+            _vy = 0;
+            _angularVelRad = 0;
+        }
+        else
+        {
+            (double throwVx, double throwVy) = ComputeThrowVelocity(dpi);
+            _vx = throwVx;
+            _vy = throwVy;
+
+            double throwSpeed = Hypot(_vx, _vy);
+            if (Math.Abs(_vx) > 140.0 * dpi)
+            {
+                FacingRight = _vx > 0;
+            }
+
+            if (throwSpeed >= 460.0 * dpi)
+            {
+                double dir = Math.Abs(_vx) > 80.0 * dpi ? Math.Sign(_vx) : (_random.NextDouble() < 0.5 ? -1.0 : 1.0);
+                _angularVelRad = dir * Math.Clamp(throwSpeed / (165.0 * dpi), 3.0, 22.0);
+            }
+            else
+            {
+                _angularVelRad = 0;
+            }
         }
 
-        double dpi = Math.Max(0.5, monitor.DpiScale);
         double halfW = GetScaledHalfWidth(dpi);
         double wallSnapPx = halfW + (22.0 * dpi);
 
         bool nearLeftWall = (_x - monitor.WorkArea.Left) <= wallSnapPx;
         bool nearRightWall = (monitor.WorkArea.Right - _x) <= wallSnapPx;
+        double launchSpeed = Hypot(_vx, _vy);
 
         ClampHorizontal(monitor);
         if (_y > monitor.WorkArea.Bottom)
@@ -368,29 +452,44 @@ public sealed class PetStateMachine
             _y = monitor.WorkArea.Bottom;
         }
 
+        // Only attach to wall immediately when placed gently near the edge; strong throws smash & bounce off.
         if (_settings.MovementMode == MovementMode.FreeRoam &&
             (nearLeftWall || nearRightWall) &&
             _y < monitor.WorkArea.Bottom - (48.0 * dpi) &&
+            launchSpeed < 440.0 * dpi &&
             CanStartWallClimb())
         {
-            StartWallClimb(nearRightWall, monitor);
+            StartWallClimb(nearRightWall, monitor, allowDown: false);
             return;
         }
 
         if (_settings.EnableGravity && _settings.MovementMode == MovementMode.FreeRoam)
         {
+            if (_y >= monitor.WorkArea.Bottom - 2 && _settings.EnableThrowBounce && (_vy < -180.0 * dpi || Math.Abs(_vx) > 160.0 * dpi))
+            {
+                if (_vy >= 0 && Math.Abs(_vx) > 160.0 * dpi)
+                {
+                    _vy = -Math.Min(420.0 * dpi, Math.Abs(_vx) * 0.25);
+                }
+                EnterState(PetState.Fall, forceRestart: true);
+                return;
+            }
+
             if (_settings.PerchOnWindows && windowPlatforms is not null &&
+                launchSpeed < 340.0 * dpi &&
                 TryFindLandingWindow(_y - 16.0, _y + 16.0, _x, halfW, monitor, windowPlatforms, out double snapY))
             {
                 _y = snapY;
                 _vx = 0;
                 _vy = 0;
+                _rotationRad = 0;
+                _angularVelRad = 0;
                 EnterState(PetState.Idle, forceRestart: true);
                 PositionCommitted?.Invoke(_x, _y);
                 return;
             }
 
-            if (_y < monitor.WorkArea.Bottom - 2)
+            if (_y < monitor.WorkArea.Bottom - 2 || (_settings.EnableThrowBounce && launchSpeed >= 180.0 * dpi))
             {
                 EnterState(PetState.Fall, forceRestart: true);
                 return;
@@ -399,6 +498,8 @@ public sealed class PetStateMachine
 
         _vx = 0;
         _vy = 0;
+        _rotationRad = 0;
+        _angularVelRad = 0;
         _y = Math.Clamp(_y, monitor.WorkArea.Top + GetScaledHalfHeight(dpi), monitor.WorkArea.Bottom);
         EnterState(PetState.Idle, forceRestart: true);
         PositionCommitted?.Invoke(_x, _y);
@@ -694,6 +795,12 @@ public sealed class PetStateMachine
     {
         State = newState;
         _stateTimer = 0;
+        if (newState is not (PetState.Drag or PetState.Fall))
+        {
+            _rotationRad = 0;
+            _angularVelRad = 0;
+            _isSlidingOnSurface = false;
+        }
 
         string clipKey = newState == PetState.Action
             ? SelectNextSpecialClipKey()
@@ -828,7 +935,7 @@ public sealed class PetStateMachine
         _settings.AllowWallClimb &&
         (_manifest.Animations.ContainsKey("climb") || _manifest.Animations.ContainsKey("climbLeft"));
 
-    private void StartWallClimb(bool rightWall, MonitorDescriptor monitor)
+    private void StartWallClimb(bool rightWall, MonitorDescriptor monitor, bool allowDown = false)
     {
         double dpi = Math.Max(0.5, monitor.DpiScale);
         double minClimbTop = monitor.WorkArea.Top + (GetScaledHalfHeight(dpi) * 1.6);
@@ -837,8 +944,380 @@ public sealed class PetStateMachine
         FacingRight = rightWall;
         _vx = 0;
         _vy = 0;
-        _climbTargetY = minClimbTop + (_random.NextDouble() * Math.Max(20.0, (maxClimbEnd - minClimbTop) * 0.65));
+        _rotationRad = 0;
+        _angularVelRad = 0;
+        _isSlidingOnSurface = false;
+
+        if (allowDown && _y < monitor.WorkArea.Bottom - (170.0 * dpi) && _random.NextDouble() < 0.5)
+        {
+            _climbDirection = 1;
+            double remaining = Math.Max(40.0 * dpi, monitor.WorkArea.Bottom - _y);
+            _climbTargetY = Math.Min(monitor.WorkArea.Bottom, _y + (110.0 * dpi) + (_random.NextDouble() * remaining * 0.55));
+        }
+        else
+        {
+            _climbDirection = -1;
+            _climbTargetY = minClimbTop + (_random.NextDouble() * Math.Max(20.0, (maxClimbEnd - minClimbTop) * 0.65));
+        }
+
         EnterState(PetState.Climb, forceRestart: true);
+    }
+
+    private void StepFallAndBounce(
+        double dt,
+        double dpi,
+        double margin,
+        MonitorDescriptor monitor,
+        IReadOnlyList<ScreenRect>? windowPlatforms)
+    {
+        if (_isSlidingOnSurface)
+        {
+            StepSurfaceSlide(dt, dpi, margin, monitor, windowPlatforms);
+            return;
+        }
+
+        double gravityPx = GravityDipPerSec2 * dpi;
+        double maxSpeedPx = MaxFallSpeedDipPerSec * dpi;
+        double prevY = _y;
+
+        if (_settings.EnableThrowBounce)
+        {
+            _vx *= Math.Pow(0.88, dt);
+        }
+        else
+        {
+            _vx *= Math.Pow(0.25, dt);
+        }
+
+        _vy = Math.Clamp(_vy + (gravityPx * dt), -maxSpeedPx, maxSpeedPx);
+        _x += _vx * dt;
+        _y += _vy * dt;
+
+        if (_settings.EnableThrowBounce)
+        {
+            _rotationRad = WrapAngleRadians(_rotationRad + (_angularVelRad * dt));
+            _angularVelRad *= Math.Pow(0.75, dt);
+
+            if (Hypot(_vx, _vy) < 420.0 * dpi && Math.Abs(_angularVelRad) < 2.2)
+            {
+                _angularVelRad = 0;
+                _rotationRad *= Math.Exp(-dt * 8.0);
+                if (Math.Abs(_rotationRad) < 0.015)
+                {
+                    _rotationRad = 0;
+                }
+            }
+        }
+        else
+        {
+            _rotationRad = 0;
+            _angularVelRad = 0;
+        }
+
+        double minWallX = monitor.WorkArea.Left + margin;
+        double maxWallX = Math.Max(minWallX, monitor.WorkArea.Right - margin);
+
+        if (_x < minWallX || _x > maxWallX)
+        {
+            bool hitRight = _x > maxWallX;
+            double preVx = _vx;
+            _x = hitRight ? maxWallX : minWallX;
+
+            if (_settings.EnableThrowBounce)
+            {
+                if (TryCatchWallFromBounce(hitRight, preVx, _vy, dpi, monitor))
+                {
+                    return;
+                }
+
+                _vx = -preVx * WallBounceRestitution;
+                if (Math.Abs(preVx) > 220.0 * dpi)
+                {
+                    _vx = (hitRight ? -1.0 : 1.0) * Math.Max(Math.Abs(_vx), 160.0 * dpi);
+                }
+
+                _vy = (_vy * 0.85) + ((_random.NextDouble() - 0.52) * 300.0 * dpi);
+                double impactSpeed = Hypot(preVx, _vy);
+                _angularVelRad = (hitRight ? -1.0 : 1.0) * Math.Clamp(impactSpeed / (155.0 * dpi), 3.0, 20.0) * (0.75 + (_random.NextDouble() * 0.5));
+                FacingRight = _vx > 0;
+                _bounceCountThisFall++;
+                TryTriggerImpactReaction(impactSpeed, dpi);
+            }
+            else
+            {
+                _vx = 0;
+            }
+        }
+        else if (_settings.EnableThrowBounce && _justWallHoppedCooldown <= 0 && _bounceCountThisFall >= 1 &&
+                 _y < monitor.WorkArea.Bottom - (60.0 * dpi) && CanStartWallClimb())
+        {
+            bool nearLeft = Math.Abs(_x - minWallX) <= 10.0 * dpi;
+            bool nearRight = Math.Abs(_x - maxWallX) <= 10.0 * dpi;
+            if ((nearLeft || nearRight) && Hypot(_vx, _vy) < WallCatchMaxSpeedDipPerSec * dpi)
+            {
+                StartWallClimb(nearRight, monitor, allowDown: true);
+                return;
+            }
+        }
+
+        double minCeilingY = monitor.WorkArea.Top + Math.Max(36.0 * dpi, _manifest.FrameHeight * _settings.Scale * dpi * _manifest.Anchor.Y * 0.85);
+        if (_y < minCeilingY && _vy < 0)
+        {
+            _y = minCeilingY;
+            if (_settings.EnableThrowBounce)
+            {
+                double impactVy = Math.Abs(_vy);
+                _vy = impactVy * CeilingBounceRestitution;
+                _vx += (_random.NextDouble() - 0.5) * Math.Min(480.0 * dpi, impactVy * 0.45);
+                _angularVelRad += (_random.NextDouble() - 0.5) * 9.0;
+                _bounceCountThisFall++;
+                TryTriggerImpactReaction(impactVy, dpi);
+            }
+            else
+            {
+                _vy = 0;
+            }
+        }
+
+        double landingY = 0;
+        bool hitWindow = _vy > 0 && _settings.PerchOnWindows && windowPlatforms is not null &&
+                         TryFindLandingWindow(prevY, _y, _x, margin, monitor, windowPlatforms, out landingY);
+        if (hitWindow || _y >= monitor.WorkArea.Bottom)
+        {
+            double surfaceY = hitWindow ? landingY : monitor.WorkArea.Bottom;
+            double impactVy = _vy;
+            _y = surfaceY;
+
+            if (_settings.EnableThrowBounce && impactVy > MinVerticalBounceDipPerSec * dpi)
+            {
+                _vy = -impactVy * FloorBounceRestitution;
+                _vx *= 0.82;
+                _angularVelRad = impactVy >= 650.0 * dpi
+                    ? (Math.Abs(_vx) > 120.0 * dpi ? (_vx / (140.0 * dpi)) : (_random.NextDouble() < 0.5 ? -4.5 : 4.5))
+                    : 0;
+                _bounceCountThisFall++;
+                TryTriggerImpactReaction(impactVy, dpi);
+            }
+            else if (_settings.EnableThrowBounce && Math.Abs(_vx) > 120.0 * dpi)
+            {
+                _vy = 0;
+                _angularVelRad = 0;
+                _isSlidingOnSurface = true;
+            }
+            else
+            {
+                FinishLanding();
+            }
+        }
+    }
+
+    private void StepSurfaceSlide(
+        double dt,
+        double dpi,
+        double margin,
+        MonitorDescriptor monitor,
+        IReadOnlyList<ScreenRect>? windowPlatforms)
+    {
+        double frictionStep = GroundFrictionDipPerSec2 * dpi * dt;
+        if (Math.Abs(_vx) <= frictionStep)
+        {
+            _vx = 0;
+        }
+        else
+        {
+            _vx -= Math.Sign(_vx) * frictionStep;
+        }
+
+        _x += _vx * dt;
+        _rotationRad = WrapAngleRadians(_rotationRad) * Math.Exp(-dt * 16.0);
+        if (Math.Abs(_rotationRad) < 0.015)
+        {
+            _rotationRad = 0;
+        }
+
+        double minWallX = monitor.WorkArea.Left + margin;
+        double maxWallX = Math.Max(minWallX, monitor.WorkArea.Right - margin);
+        if (_x < minWallX || _x > maxWallX)
+        {
+            bool hitRight = _x > maxWallX;
+            _x = hitRight ? maxWallX : minWallX;
+            if (Math.Abs(_vx) > 180.0 * dpi)
+            {
+                _vx = -_vx * 0.62;
+                FacingRight = _vx > 0;
+            }
+            else
+            {
+                _vx = 0;
+            }
+        }
+
+        // Check if we slid off a floating window top back into mid-air.
+        if (_y < monitor.WorkArea.Bottom - 4)
+        {
+            bool stillOnWindow = false;
+            if (_settings.PerchOnWindows && windowPlatforms is not null)
+            {
+                foreach (ScreenRect plat in windowPlatforms)
+                {
+                    if (Math.Abs(_y - plat.Top) <= 6.0 && _x >= plat.Left + margin - 6 && _x <= plat.Right - margin + 6)
+                    {
+                        stillOnWindow = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!stillOnWindow)
+            {
+                _isSlidingOnSurface = false;
+                return;
+            }
+        }
+
+        if (Math.Abs(_vx) <= 35.0 * dpi)
+        {
+            FinishLanding();
+        }
+    }
+
+    private bool TryCatchWallFromBounce(bool rightWall, double preVx, double vy, double dpi, MonitorDescriptor monitor)
+    {
+        if (_justWallHoppedCooldown > 0 || !CanStartWallClimb())
+        {
+            return false;
+        }
+
+        if (_y >= monitor.WorkArea.Bottom - (60.0 * dpi))
+        {
+            return false;
+        }
+
+        double postSpeed = Hypot(preVx * WallBounceRestitution, vy);
+        if (postSpeed < WallCatchMaxSpeedDipPerSec * dpi)
+        {
+            StartWallClimb(rightWall, monitor, allowDown: true);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void FinishLanding()
+    {
+        bool hardImpact = _bounceCountThisFall >= 2;
+        _vx = 0;
+        _vy = 0;
+        _rotationRad = 0;
+        _angularVelRad = 0;
+        _isSlidingOnSurface = false;
+        _bounceCountThisFall = 0;
+
+        if (hardImpact && _manifest.Animations.ContainsKey("surprised"))
+        {
+            EnterState(PetState.Surprised, forceRestart: true);
+        }
+        else
+        {
+            EnterState(PetState.Idle);
+        }
+
+        PositionCommitted?.Invoke(_x, _y);
+    }
+
+    private void TryTriggerImpactReaction(double impactSpeedPxPerSec, double dpi)
+    {
+        if (impactSpeedPxPerSec > 1050.0 * dpi && _impactDialogueCooldown <= 0)
+        {
+            _impactDialogueCooldown = 2.8;
+            InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.Drag));
+        }
+    }
+
+    private void RecordDragSample(double x, double y, double timeSec)
+    {
+        _dragSamples[_dragSampleHead] = (x, y, timeSec);
+        _dragSampleHead = (_dragSampleHead + 1) % _dragSamples.Length;
+        if (_dragSampleCount < _dragSamples.Length)
+        {
+            _dragSampleCount++;
+        }
+    }
+
+    private (double Vx, double Vy) ComputeThrowVelocity(double dpi)
+    {
+        // Require at least two UpdateDrag samples beyond StartDrag so single-step jumps do not slingshot unintentionally.
+        if (_dragSampleCount < 3)
+        {
+            return (0, 0);
+        }
+
+        int newestIdx = (_dragSampleHead - 1 + _dragSamples.Length) % _dragSamples.Length;
+        (double x1, double y1, double t1) = _dragSamples[newestIdx];
+
+        int anchorIdx = newestIdx;
+        double peakVx = 0;
+        double peakVy = 0;
+        double bestSegSpeed = 0;
+
+        for (int offset = 1; offset < _dragSampleCount - 1; offset++)
+        {
+            int idx = (_dragSampleHead - 1 - offset + (_dragSamples.Length * 2)) % _dragSamples.Length;
+            int prevIdx = (_dragSampleHead - offset + (_dragSamples.Length * 2)) % _dragSamples.Length;
+            (double px, double py, double pt) = _dragSamples[idx];
+            (double nx, double ny, double nt) = _dragSamples[prevIdx];
+
+            double segDt = nt - pt;
+            if (t1 - pt <= DragSampleWindowSeconds && segDt >= 0.002)
+            {
+                double svx = (nx - px) / segDt;
+                double svy = (ny - py) / segDt;
+                double segSpeed = Hypot(svx, svy);
+                if (segSpeed > bestSegSpeed)
+                {
+                    bestSegSpeed = segSpeed;
+                    peakVx = svx;
+                    peakVy = svy;
+                }
+            }
+
+            if (t1 - pt <= DragSampleWindowSeconds)
+            {
+                anchorIdx = idx;
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        (double x0, double y0, double t0) = _dragSamples[anchorIdx];
+        double windowDt = t1 - t0;
+        double avgVx = windowDt >= 0.003 ? (x1 - x0) / windowDt : _vx;
+        double avgVy = windowDt >= 0.003 ? (y1 - y0) / windowDt : _vy;
+
+        double maxCap = MaxThrowSpeedDipPerSec * dpi;
+        double vx = (avgVx * 0.55) + (peakVx * 0.45);
+        double vy = (avgVy * 0.55) + (peakVy * 0.45);
+
+        double mag = Hypot(vx, vy);
+        if (mag > maxCap && mag > 0.001)
+        {
+            double scale = maxCap / mag;
+            vx *= scale;
+            vy *= scale;
+        }
+
+        return (vx, vy);
+    }
+
+    private static double Hypot(double x, double y) => Math.Sqrt((x * x) + (y * y));
+
+    private static double WrapAngleRadians(double angle)
+    {
+        while (angle > Math.PI) angle -= Math.Tau;
+        while (angle < -Math.PI) angle += Math.Tau;
+        return angle;
     }
 
     private (double Left, double Right, bool IsTaskbar) ResolveSurfaceHorizontalBounds(

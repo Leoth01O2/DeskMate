@@ -320,4 +320,96 @@ public sealed class PetStateMachineTests
 
         Assert.Equal(startX, fsm.BottomCenterX);
     }
+
+    [Fact]
+    public void StrongThrow_LaunchesFastSpinsAndBouncesOffWallsAndFloor()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new() { MovementMode = MovementMode.FreeRoam, EnableGravity = true, EnableThrowBounce = true, AllowWallClimb = false };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource { FixedDouble = 0.5 });
+
+        fsm.StartDrag(900, 600);
+        // Simulate rapid rightward & upward flick (~3000 px/s right, ~1200 px/s up)
+        fsm.UpdateDrag(945, 582, 0.015);
+        fsm.UpdateDrag(990, 564, 0.015);
+        fsm.UpdateDrag(1035, 546, 0.015);
+        fsm.EndDrag(monitor, []);
+
+        Assert.Equal(PetState.Fall, fsm.State);
+
+        bool sawSpin = false;
+        bool bouncedOffRightWall = false;
+        double maxX = 0;
+
+        for (int i = 0; i < 160; i++)
+        {
+            PetPose pose = fsm.Step(0.02, monitor);
+            maxX = Math.Max(maxX, pose.BottomCenterX);
+            if (Math.Abs(pose.RotationRadians) > 0.25)
+            {
+                sawSpin = true;
+            }
+
+            if (pose.BottomCenterX < maxX - 80.0)
+            {
+                bouncedOffRightWall = true;
+            }
+        }
+
+        Assert.True(sawSpin);
+        Assert.True(bouncedOffRightWall);
+    }
+
+    [Fact]
+    public void ThrowBounceDisabled_DropsWithoutRotationOrWallBounce()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new() { MovementMode = MovementMode.FreeRoam, EnableGravity = true, EnableThrowBounce = false };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource());
+
+        fsm.StartDrag(900, 500);
+        fsm.UpdateDrag(960, 480, 0.015);
+        fsm.UpdateDrag(1020, 460, 0.015);
+        fsm.EndDrag(monitor, []);
+
+        Assert.Equal(PetState.Fall, fsm.State);
+        double xAtRelease = fsm.BottomCenterX;
+
+        for (int i = 0; i < 40; i++)
+        {
+            PetPose pose = fsm.Step(0.02, monitor);
+            Assert.Equal(0.0, pose.RotationRadians);
+            Assert.Equal(xAtRelease, pose.BottomCenterX, precision: 2);
+        }
+    }
+
+    [Fact]
+    public void GentleBounceNearEdge_CatchesWallToClimb()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new() { MovementMode = MovementMode.FreeRoam, EnableGravity = true, EnableThrowBounce = true, AllowWallClimb = true };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource { FixedDouble = 0.5 });
+
+        // Lift pet to mid-screen then toss gently toward right wall (~450 px/s) so post-bounce speed catches edge to climb.
+        fsm.StartDrag(fsm.BottomCenterX, fsm.BottomCenterY - 20);
+        fsm.UpdateDrag(monitor.WorkArea.Right - 140, 500, 0.05);
+        fsm.UpdateDrag(monitor.WorkArea.Right - 134, 498, 0.015);
+        fsm.UpdateDrag(monitor.WorkArea.Right - 127, 496, 0.015);
+        fsm.UpdateDrag(monitor.WorkArea.Right - 120, 494, 0.015);
+        fsm.EndDrag(monitor, []);
+
+        bool caughtWall = false;
+        for (int i = 0; i < 80; i++)
+        {
+            fsm.Step(0.02, monitor);
+            if (fsm.State == PetState.Climb)
+            {
+                caughtWall = true;
+                Assert.Equal(0.0, fsm.CurrentPose.RotationRadians);
+                break;
+            }
+        }
+
+        Assert.True(caughtWall);
+    }
 }

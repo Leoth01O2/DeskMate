@@ -61,6 +61,7 @@ public sealed class PetRuntimeHost : IDisposable
     private int _lastRenderedX = int.MinValue;
     private int _lastRenderedY = int.MinValue;
     private bool _lastFlip;
+    private int _lastRotationBucket;
     private double _lastOpacity = -1;
 
     private double _bubbleRemainingSeconds;
@@ -647,11 +648,15 @@ public sealed class PetRuntimeHost : IDisposable
         int left = (int)Math.Round(pose.BottomCenterX - (_activeCharacter.Manifest.Anchor.X * frameW));
         int top = (int)Math.Round(pose.BottomCenterY - (_activeCharacter.Manifest.Anchor.Y * frameH));
         bool flipX = !pose.FacingRight && _fsm.CurrentClipAllowsFlipX;
+        int rotationBucket = Math.Abs(pose.RotationRadians) < 0.004
+            ? 0
+            : (int)Math.Round(pose.RotationRadians * 180.0 / Math.PI);
         string frameKey = $"{pose.SheetPath}:{pose.FrameRow}:{pose.FrameColumn}";
 
         bool samePixels = !force &&
             string.Equals(frameKey, _lastRenderedKey, StringComparison.Ordinal) &&
             flipX == _lastFlip &&
+            rotationBucket == _lastRotationBucket &&
             Math.Abs(_settings.Opacity - _lastOpacity) < 0.005;
 
         bool moved = left != _lastRenderedX || top != _lastRenderedY;
@@ -667,9 +672,20 @@ public sealed class PetRuntimeHost : IDisposable
         }
         else
         {
-            _petWindow.PresentFrame(frameBytes, frameW, frameH, left, top, flipX, _settings.Opacity);
+            bool smoothSampling = _activeCharacter.Manifest.RenderHint != RenderHint.Pixel;
+            _petWindow.PresentFrame(
+                frameBytes,
+                frameW,
+                frameH,
+                left,
+                top,
+                flipX,
+                _settings.Opacity,
+                pose.RotationRadians,
+                smoothSampling);
             _lastRenderedKey = frameKey;
             _lastFlip = flipX;
+            _lastRotationBucket = rotationBucket;
             _lastOpacity = _settings.Opacity;
         }
 

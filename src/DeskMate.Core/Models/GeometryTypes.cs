@@ -53,4 +53,5 @@ public readonly record struct PetPose(
     int FrameIndex,
     int FrameRow,
     int FrameColumn,
-    string SheetPath);
+    string SheetPath,
+    double RotationRadians = 0.0);

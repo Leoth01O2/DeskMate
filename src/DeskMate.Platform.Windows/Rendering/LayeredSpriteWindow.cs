@@ -19,10 +19,6 @@ public sealed unsafe class LayeredSpriteWindow : IDisposable
 
     private readonly PersistentDibSurface _surface = new();
     private nint _hwnd;
-    private byte[]? _currentFrameBytes;
-    private int _frameWidth;
-    private int _frameHeight;
-    private bool _currentFlipX;
     private int _windowLeft;
     private int _windowTop;
     private bool _isVisible = true;
@@ -203,7 +199,9 @@ public sealed unsafe class LayeredSpriteWindow : IDisposable
         int screenLeft,
         int screenTop,
         bool flipHorizontal,
-        double opacity)
+        double opacity,
+        double rotationRadians = 0.0,
+        bool smoothSampling = true)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_hwnd == nint.Zero || !_isVisible)
@@ -212,12 +210,8 @@ public sealed unsafe class LayeredSpriteWindow : IDisposable
         }
 
         _surface.EnsureSize(width, height);
-        _surface.BlitFrame(pbgraFrame, flipHorizontal);
+        _surface.BlitFrame(pbgraFrame, flipHorizontal, rotationRadians, smoothSampling);
 
-        _currentFrameBytes = pbgraFrame;
-        _frameWidth = width;
-        _frameHeight = height;
-        _currentFlipX = flipHorizontal;
         _windowLeft = screenLeft;
         _windowTop = screenTop;
 
@@ -372,27 +366,23 @@ public sealed unsafe class LayeredSpriteWindow : IDisposable
 
     private bool IsOpaqueAtScreenPoint(int screenX, int screenY)
     {
-        byte[]? frame = _currentFrameBytes;
-        if (frame is null || _frameWidth <= 0 || _frameHeight <= 0)
+        byte* ptr = (byte*)_surface.BitsPointer;
+        int w = _surface.Width;
+        int h = _surface.Height;
+        if (ptr is null || w <= 0 || h <= 0)
         {
             return false;
         }
 
         int localX = screenX - _windowLeft;
         int localY = screenY - _windowTop;
-        if (localX < 0 || localX >= _frameWidth || localY < 0 || localY >= _frameHeight)
+        if (localX < 0 || localX >= w || localY < 0 || localY >= h)
         {
             return false;
         }
 
-        int sampleX = _currentFlipX ? (_frameWidth - 1 - localX) : localX;
-        int alphaIndex = ((localY * _frameWidth) + sampleX) * 4 + 3;
-        if (alphaIndex < 0 || alphaIndex >= frame.Length)
-        {
-            return false;
-        }
-
-        return frame[alphaIndex] >= AlphaHitThreshold;
+        int alphaIndex = ((localY * w) + localX) * 4 + 3;
+        return ptr[alphaIndex] >= AlphaHitThreshold;
     }
 
     private static void EnsureClassRegistered()

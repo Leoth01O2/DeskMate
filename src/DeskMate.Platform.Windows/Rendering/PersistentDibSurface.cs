@@ -69,7 +69,7 @@ internal sealed unsafe class PersistentDibSurface : IDisposable
         Height = safeH;
     }
 
-    public void BlitFrame(byte[] pbgraSource, bool flipHorizontal)
+    public void BlitFrame(byte[] pbgraSource, bool flipHorizontal, double rotationRadians = 0.0, bool smoothSampling = true)
     {
         if (_bitsPtr == nint.Zero || Width <= 0 || Height <= 0)
         {
@@ -84,25 +84,109 @@ internal sealed unsafe class PersistentDibSurface : IDisposable
 
         fixed (byte* srcBytes = pbgraSource)
         {
-            if (!flipHorizontal)
+            if (Math.Abs(rotationRadians) < 0.004)
             {
-                long byteCount = (long)totalPixels * 4;
-                Buffer.MemoryCopy(srcBytes, (void*)_bitsPtr, byteCount, byteCount);
-            }
-            else
-            {
-                uint* srcPixels = (uint*)srcBytes;
-                uint* dstPixels = (uint*)_bitsPtr;
-                int w = Width;
-                for (int y = 0; y < Height; y++)
+                if (!flipHorizontal)
                 {
-                    uint* srcRow = srcPixels + (y * w);
-                    uint* dstRow = dstPixels + (y * w);
-                    for (int x = 0; x < w; x++)
+                    long byteCount = (long)totalPixels * 4;
+                    Buffer.MemoryCopy(srcBytes, (void*)_bitsPtr, byteCount, byteCount);
+                }
+                else
+                {
+                    uint* srcPixels = (uint*)srcBytes;
+                    uint* dstPixels = (uint*)_bitsPtr;
+                    int w = Width;
+                    for (int y = 0; y < Height; y++)
                     {
-                        dstRow[x] = srcRow[w - 1 - x];
+                        uint* srcRow = srcPixels + (y * w);
+                        uint* dstRow = dstPixels + (y * w);
+                        for (int x = 0; x < w; x++)
+                        {
+                            dstRow[x] = srcRow[w - 1 - x];
+                        }
                     }
                 }
+                return;
+            }
+
+            BlitRotated((uint*)srcBytes, (uint*)_bitsPtr, Width, Height, flipHorizontal, rotationRadians, smoothSampling);
+        }
+    }
+
+    private static void BlitRotated(
+        uint* srcPixels,
+        uint* dstPixels,
+        int w,
+        int h,
+        bool flipHorizontal,
+        double angleRad,
+        bool smoothSampling)
+    {
+        double cx = (w - 1) * 0.5;
+        double cy = (h - 1) * 0.54;
+        double cos = Math.Cos(angleRad);
+        double sin = Math.Sin(angleRad);
+
+        for (int y = 0; y < h; y++)
+        {
+            double oy = y - cy;
+            uint* dstRow = dstPixels + (y * w);
+
+            for (int x = 0; x < w; x++)
+            {
+                double ox = x - cx;
+                double rx = (ox * cos) + (oy * sin) + cx;
+                double sy = (-ox * sin) + (oy * cos) + cy;
+                double sx = flipHorizontal ? (w - 1.0 - rx) : rx;
+
+                if (sx < -0.5 || sx > w - 0.5 || sy < -0.5 || sy > h - 0.5)
+                {
+                    dstRow[x] = 0;
+                    continue;
+                }
+
+                if (!smoothSampling)
+                {
+                    int ix = Math.Clamp((int)Math.Round(sx), 0, w - 1);
+                    int iy = Math.Clamp((int)Math.Round(sy), 0, h - 1);
+                    dstRow[x] = srcPixels[(iy * w) + ix];
+                    continue;
+                }
+
+                int x0 = (int)Math.Floor(sx);
+                int y0 = (int)Math.Floor(sy);
+                int x1 = x0 + 1;
+                int y1 = y0 + 1;
+
+                double fx = sx - x0;
+                double fy = sy - y0;
+                double w00 = (1.0 - fx) * (1.0 - fy);
+                double w10 = fx * (1.0 - fy);
+                double w01 = (1.0 - fx) * fy;
+                double w11 = fx * fy;
+
+                uint p00 = ((uint)x0 < (uint)w && (uint)y0 < (uint)h) ? srcPixels[(y0 * w) + x0] : 0u;
+                uint p10 = ((uint)x1 < (uint)w && (uint)y0 < (uint)h) ? srcPixels[(y0 * w) + x1] : 0u;
+                uint p01 = ((uint)x0 < (uint)w && (uint)y1 < (uint)h) ? srcPixels[(y1 * w) + x0] : 0u;
+                uint p11 = ((uint)x1 < (uint)w && (uint)y1 < (uint)h) ? srcPixels[(y1 * w) + x1] : 0u;
+
+                if ((p00 | p10 | p01 | p11) == 0u)
+                {
+                    dstRow[x] = 0;
+                    continue;
+                }
+
+                double b = ((p00 & 0xFF) * w00) + ((p10 & 0xFF) * w10) + ((p01 & 0xFF) * w01) + ((p11 & 0xFF) * w11);
+                double g = (((p00 >> 8) & 0xFF) * w00) + (((p10 >> 8) & 0xFF) * w10) + (((p01 >> 8) & 0xFF) * w01) + (((p11 >> 8) & 0xFF) * w11);
+                double r = (((p00 >> 16) & 0xFF) * w00) + (((p10 >> 16) & 0xFF) * w10) + (((p01 >> 16) & 0xFF) * w01) + (((p11 >> 16) & 0xFF) * w11);
+                double a = (((p00 >> 24) & 0xFF) * w00) + (((p10 >> 24) & 0xFF) * w10) + (((p01 >> 24) & 0xFF) * w01) + (((p11 >> 24) & 0xFF) * w11);
+
+                uint ib = (uint)Math.Clamp((int)(b + 0.5), 0, 255);
+                uint ig = (uint)Math.Clamp((int)(g + 0.5), 0, 255);
+                uint ir = (uint)Math.Clamp((int)(r + 0.5), 0, 255);
+                uint ia = (uint)Math.Clamp((int)(a + 0.5), 0, 255);
+
+                dstRow[x] = ib | (ig << 8) | (ir << 16) | (ia << 24);
             }
         }
     }
