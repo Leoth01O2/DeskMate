@@ -137,6 +137,7 @@ public partial class SettingsWindow : Window
             WindowPerchCheck.IsChecked = s.PerchOnWindows;
             ThrowBounceCheck.IsChecked = s.EnableThrowBounce;
             CursorPlayCheck.IsChecked = s.EnableCursorPlay;
+            CursorControlCheck.IsChecked = s.EnableCursorControl;
             AudioVibeCheck.IsChecked = s.EnableAudioVibe;
 
             BreakEnableCheck.IsChecked = s.BreakReminderEnabled;
@@ -206,6 +207,7 @@ public partial class SettingsWindow : Window
         WindowPerchCheck.Content = Localizer.Get(lang, "WindowPerchLabel");
         ThrowBounceCheck.Content = Localizer.Get(lang, "ThrowBounceLabel");
         CursorPlayCheck.Content = Localizer.Get(lang, "CursorPlayLabel");
+        CursorControlCheck.Content = Localizer.Get(lang, "CursorControlLabel");
         AudioVibeCheck.Content = Localizer.Get(lang, "AudioVibeLabel");
 
         BreakTitleText.Text = Localizer.Get(lang, "BreakSectionTitle");
@@ -724,6 +726,7 @@ public partial class SettingsWindow : Window
         bool windowPerch = WindowPerchCheck.IsChecked == true;
         bool throwBounce = ThrowBounceCheck.IsChecked == true;
         bool cursorPlay = CursorPlayCheck.IsChecked == true;
+        bool cursorControl = CursorControlCheck.IsChecked == true;
         bool audioVibe = AudioVibeCheck.IsChecked == true;
         _host.UpdateSettings(s =>
         {
@@ -734,6 +737,7 @@ public partial class SettingsWindow : Window
             s.PerchOnWindows = windowPerch;
             s.EnableThrowBounce = throwBounce;
             s.EnableCursorPlay = cursorPlay;
+            s.EnableCursorControl = cursorControl;
             s.EnableAudioVibe = audioVibe;
         });
     }

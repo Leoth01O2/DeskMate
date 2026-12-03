@@ -2,6 +2,14 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.10.0] - 2026-12-04
+
+### Added
+- **Alan-Becker Style Real Cursor Push & Tug (`EnableCursorControl`):**
+  - Added optional real OS pointer interaction (`SetCursorPos`) in `WindowsScreenService`, `PetStateMachine`, and `PetRuntimeHost`: after playfully chasing or noticing a stationary cursor nearby, pets can shove the cursor aside or carry it playfully across `WorkArea` (keeping `24 DIP` away from screen corners/taskbar).
+  - **Safety-First Guardrails:** Immediately aborts whenever any mouse button is held (`GetAsyncKeyState`), inside `ClickThrough`/`Pinned`/`Fullscreen` modes, or when `> 7.5px` user mouse motion is detected (`UserExternalDeltaPx`), triggering an instant release + startled backwards tumble (`Fall`).
+  - Only one pet in a Multi-Pet Squad may interact with the cursor at a time with global cooldown (`SchemaVersion = 9`), and toggle controls (`EnableCursorControl`) are exposed cleanly in both *Settings → Behavior* (`CursorControlCheck`) and the system tray / right-click menu (`TrayCursorControl`).
+
 ## [1.9.0] - 2026-12-04
 
 ### Added

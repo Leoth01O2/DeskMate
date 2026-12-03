@@ -62,6 +62,12 @@ public readonly record struct PetPose(
 public readonly record struct WindowPlatformInfo(nint Handle, ScreenRect Bounds);
 
 /// <summary>
-/// Cursor snapshot in physical screen coordinates used for cursor chase and fast-slash dodge.
+/// Cursor snapshot in physical screen coordinates used for cursor chase, dodge, and interactive push/tug.
 /// </summary>
-public readonly record struct CursorSnapshot(double X, double Y, double SpeedPxPerSec, bool IsValid = true);
+public readonly record struct CursorSnapshot(
+    double X,
+    double Y,
+    double SpeedPxPerSec,
+    bool IsValid = true,
+    bool AnyButtonDown = false,
+    double UserExternalDeltaPx = 0.0);

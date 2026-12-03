@@ -187,6 +187,13 @@ public sealed class TrayIconController : IDisposable
         cursorPlay.Click += (_, _) => _host.SetCursorPlayEnabled(!_host.Settings.EnableCursorPlay);
         _menu.Items.Add(cursorPlay);
 
+        Forms.ToolStripMenuItem cursorControl = new(Localizer.Get(lang, "TrayCursorControl"))
+        {
+            Checked = settings.EnableCursorControl
+        };
+        cursorControl.Click += (_, _) => _host.SetCursorControlEnabled(!_host.Settings.EnableCursorControl);
+        _menu.Items.Add(cursorControl);
+
         Forms.ToolStripMenuItem audioVibe = new(Localizer.Get(lang, "TrayAudioVibe"))
         {
             Checked = settings.EnableAudioVibe

@@ -480,7 +480,13 @@ public sealed class PetStateMachineTests
     public void CursorPlay_FastSwipeTriggersDodge_AndAutonomousChaseStopsBesideCursor()
     {
         MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
-        AppSettings settings = new() { MovementMode = MovementMode.FreeRoam, EnableGravity = true, EnableCursorPlay = true };
+        AppSettings settings = new()
+        {
+            MovementMode = MovementMode.FreeRoam,
+            EnableGravity = true,
+            EnableCursorPlay = true,
+            EnableCursorControl = false
+        };
         PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource { FixedDouble = 0.05 });
 
         // Fast horizontal swipe directly over pet (> 1650 px/s) triggers dodge hop!
@@ -611,5 +617,61 @@ public sealed class PetStateMachineTests
         Assert.True(standingPet.State is PetState.Wave or PetState.Action or PetState.Happy);
         Assert.Equal(thrownPet.BottomCenterX < standingPet.BottomCenterX, thrownPet.FacingRight);
         Assert.Equal(standingPet.BottomCenterX < thrownPet.BottomCenterX, standingPet.FacingRight);
+    }
+
+    [Fact]
+    public void CursorControl_PushAndTugMovesDesiredCursor_AndUserMouseMoveShakesPetOff()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new()
+        {
+            MovementMode = MovementMode.FreeRoam,
+            EnableGravity = true,
+            EnableCursorPlay = false,
+            EnableCursorControl = true
+        };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource { FixedDouble = 0.2 });
+
+        // Place pet on left side with cursor resting steadily right in front of it.
+        fsm.PlaceAt(420, monitor.WorkArea.Bottom, facingRight: true, monitor);
+        CursorSnapshot restingCursor = new(448, monitor.WorkArea.Bottom - 45, SpeedPxPerSec: 0, IsValid: true, AnyButtonDown: false);
+
+        // If user holds mouse button down, pet must NEVER hijack cursor.
+        CursorSnapshot buttonHeldCursor = restingCursor with { AnyButtonDown = true };
+        for (int i = 0; i < 30; i++)
+        {
+            fsm.Step(0.05, monitor, cursor: buttonHeldCursor);
+            Assert.False(fsm.IsControllingCursor);
+            Assert.Null(fsm.DesiredCursorPosition);
+        }
+
+        // Re-center at Idle cleanly and release mouse button -> after > 1.1s stationary, pet grabs cursor!
+        fsm.PlaceAt(420, monitor.WorkArea.Bottom, facingRight: true, monitor);
+        for (int i = 0; i < 30 && !fsm.IsControllingCursor; i++)
+        {
+            fsm.Step(0.05, monitor, cursor: restingCursor);
+        }
+
+        Assert.True(fsm.IsControllingCursor);
+
+        // Advance several ticks while user mouse stays idle -> DesiredCursorPosition moves progressively rightward.
+        double prevTargetX = 448;
+        for (int i = 0; i < 8; i++)
+        {
+            CursorSnapshot followCursor = new(prevTargetX, monitor.WorkArea.Bottom - 45, SpeedPxPerSec: 0, IsValid: true, AnyButtonDown: false, UserExternalDeltaPx: 0);
+            fsm.Step(0.03, monitor, cursor: followCursor);
+            Assert.NotNull(fsm.DesiredCursorPosition);
+            prevTargetX = fsm.DesiredCursorPosition!.Value.X;
+        }
+
+        Assert.True(prevTargetX > 460.0);
+
+        // Simulate user abruptly flicking the mouse away (> 7.5px external delta) -> instant release & startled Fall recoil!
+        CursorSnapshot yankedCursor = new(prevTargetX - 35, monitor.WorkArea.Bottom - 60, SpeedPxPerSec: 1800, IsValid: true, AnyButtonDown: false, UserExternalDeltaPx: 35.0);
+        fsm.Step(0.02, monitor, cursor: yankedCursor);
+
+        Assert.False(fsm.IsControllingCursor);
+        Assert.Null(fsm.DesiredCursorPosition);
+        Assert.Equal(PetState.Fall, fsm.State);
     }
 }

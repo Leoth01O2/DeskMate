@@ -160,6 +160,15 @@ public sealed unsafe class WindowsScreenService : IScreenService
         return false;
     }
 
+    /// <summary>Moves the physical OS cursor safely via Win32 SetCursorPos.</summary>
+    public static bool TrySetCursorPosition(int x, int y) => Win32Native.SetCursorPos(x, y);
+
+    /// <summary>Checks whether any primary mouse button is currently held down by the user.</summary>
+    public static bool IsAnyMouseButtonDown() =>
+        (Win32Native.GetAsyncKeyState(Win32Native.VK_LBUTTON) & 0x8000) != 0 ||
+        (Win32Native.GetAsyncKeyState(Win32Native.VK_RBUTTON) & 0x8000) != 0 ||
+        (Win32Native.GetAsyncKeyState(Win32Native.VK_MBUTTON) & 0x8000) != 0;
+
     /// <inheritdoc />
     public IReadOnlyList<ScreenRect> GetVisibleWindowPlatforms(MonitorDescriptor monitor) =>
         GetVisibleWindowPlatformInfos(monitor).Select(static p => p.Bounds).ToList();

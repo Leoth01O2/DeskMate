@@ -223,6 +223,7 @@
               <CheckBox x:Name="WindowPerchCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
               <CheckBox x:Name="ThrowBounceCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
               <CheckBox x:Name="CursorPlayCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
+              <CheckBox x:Name="CursorControlCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
               <CheckBox x:Name="AudioVibeCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
             </StackPanel>
           </Border>

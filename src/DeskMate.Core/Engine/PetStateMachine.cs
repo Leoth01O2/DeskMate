@@ -72,6 +72,19 @@ public sealed class PetStateMachine
     private double _cursorChaseCooldown;
     private double _cursorDodgeCooldown;
 
+    // Interactive Cursor Push / Tug state (moves physical cursor gently and auto-releases on user input).
+    private bool _cursorGrabActive;
+    private bool _cursorGrabIsTug;
+    private double _cursorGrabElapsed;
+    private double _cursorGrabDuration;
+    private double _cursorGrabCooldown;
+    private double _cursorGrabStartY;
+    private double _cursorGrabTargetX;
+    private double _cursorGrabDirection;
+    private double _cursorHoverStillSec;
+    private double _cursorStillRefX;
+    private double _cursorStillRefY;
+
     // Audio Beat Vibe state (visual-only rhythmic bounce/tilt driven by CoreAudio peak output).
     private double _audioAvgEnergy;
     private double _audioSmoothEnergy;
@@ -116,6 +129,12 @@ public sealed class PetStateMachine
     /// <summary>True while active audio playback is driving a beat vibe animation.</summary>
     public bool IsAudioVibing { get; private set; }
 
+    /// <summary>True while this pet is actively pushing or carrying the OS mouse cursor.</summary>
+    public bool IsControllingCursor => _cursorGrabActive;
+
+    /// <summary>Desired physical cursor coordinate while active push/tug is underway, or null.</summary>
+    public (double X, double Y)? DesiredCursorPosition { get; private set; }
+
     /// <summary>Bottom-center X coordinate in physical screen pixels.</summary>
     public double BottomCenterX => _x;
 
@@ -157,6 +176,11 @@ public sealed class PetStateMachine
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
 
+        if (!_settings.EnableCursorControl || _settings.ClickThrough || _settings.MovementMode == MovementMode.Pinned)
+        {
+            CancelCursorGrab(cooldownSec: 4.0);
+        }
+
         if (_settings.MovementMode == MovementMode.Pinned && State == PetState.Walk)
         {
             EnterState(PetState.Idle);
@@ -168,6 +192,7 @@ public sealed class PetStateMachine
     /// <summary>Moves the pet cleanly to the center-bottom of the specified monitor.</summary>
     public void SummonToCenter(MonitorDescriptor monitor)
     {
+        CancelCursorGrab(cooldownSec: 4.0);
         _vx = 0;
         _vy = 0;
         _rotationRad = 0;
@@ -182,6 +207,7 @@ public sealed class PetStateMachine
     /// <summary>Places a pet cleanly at a chosen coordinate without persisting primary position.</summary>
     public void PlaceAt(double physicalX, double physicalY, bool facingRight, MonitorDescriptor monitor)
     {
+        CancelCursorGrab(cooldownSec: 0.0);
         _vx = 0;
         _vy = 0;
         _rotationRad = 0;
@@ -209,6 +235,7 @@ public sealed class PetStateMachine
             return;
         }
 
+        CancelCursorGrab(cooldownSec: 6.0);
         double dpi = Math.Max(0.5, monitor.DpiScale);
         _chasingCursor = false;
 
@@ -283,7 +310,8 @@ public sealed class PetStateMachine
         IReadOnlyList<WindowPlatformInfo>? windowInfos = null,
         WindowPlatformInfo? attachedWindowState = null,
         CursorSnapshot? cursor = null,
-        double audioPeakLevel = 0.0)
+        double audioPeakLevel = 0.0,
+        bool allowCursorControl = true)
     {
         // Clamp delta time to prevent teleporting after OS sleep/freeze.
         double dt = Math.Clamp(dtSeconds, 0.0, MaxDeltaSeconds);
@@ -335,6 +363,11 @@ public sealed class PetStateMachine
             _cursorDodgeCooldown = Math.Max(0, _cursorDodgeCooldown - dt);
         }
 
+        if (_cursorGrabCooldown > 0)
+        {
+            _cursorGrabCooldown = Math.Max(0, _cursorGrabCooldown - dt);
+        }
+
         if (_hoverResetTimer > 0)
         {
             _hoverResetTimer -= dt;
@@ -349,10 +382,23 @@ public sealed class PetStateMachine
 
         _stateTimer += dt;
 
-        if (TryHandleFastCursorDodge(dpi, margin, monitor, windowPlatforms, windowInfos, cursor))
+        if (_cursorGrabActive)
+        {
+            if (StepActiveCursorGrab(dt, dpi, margin, monitor, windowPlatforms, windowInfos, cursor, allowCursorControl))
+            {
+                _animation.Advance(dt);
+                UpdateAudioBeatVibe(dt, dpi, audioPeakLevel);
+                return CurrentPose;
+            }
+        }
+        else if (TryHandleFastCursorDodge(dpi, margin, monitor, windowPlatforms, windowInfos, cursor))
         {
             _animation.Advance(dt);
             return CurrentPose;
+        }
+        else
+        {
+            TryStartHoverCursorGrab(dt, dpi, margin, monitor, cursor, allowCursorControl);
         }
 
         switch (State)
@@ -399,8 +445,15 @@ public sealed class PetStateMachine
                     if (_chasingCursor)
                     {
                         _chasingCursor = false;
-                        PetState pounceState = HasSpecialClips && _random.NextDouble() < 0.45 ? PetState.Action : PetState.Happy;
-                        EnterState(pounceState, forceRestart: true);
+                        if (allowCursorControl && CanStartCursorGrab(cursor, dpi) && _random.NextDouble() < 0.65)
+                        {
+                            StartCursorGrab(cursor!.Value, dpi, monitor, preferTug: _random.NextDouble() < 0.50);
+                        }
+                        else
+                        {
+                            PetState pounceState = HasSpecialClips && _random.NextDouble() < 0.45 ? PetState.Action : PetState.Happy;
+                            EnterState(pounceState, forceRestart: true);
+                        }
                         break;
                     }
 
@@ -529,6 +582,7 @@ public sealed class PetStateMachine
     /// <summary>Begins dragging from cursor screen coordinate.</summary>
     public void StartDrag(double cursorX, double cursorY)
     {
+        CancelCursorGrab(cooldownSec: 8.0);
         _dragOffsetX = _x - cursorX;
         _dragOffsetY = _y - cursorY;
         _dragDirAccumX = 0;
@@ -729,6 +783,7 @@ public sealed class PetStateMachine
             return;
         }
 
+        CancelCursorGrab(cooldownSec: 8.0);
         if (State == PetState.Sleep)
         {
             EnterState(PetState.Surprised, forceRestart: true);
@@ -2021,5 +2076,202 @@ public sealed class PetStateMachine
         }
 
         IsAudioVibing = _audioVisualLiftPx >= 0.20 || Math.Abs(_audioVisualTiltRad) >= 0.005 || _audioSmoothEnergy >= 0.05;
+    }
+
+    private bool CanStartCursorGrab(CursorSnapshot? cursor, double dpi)
+    {
+        if (!_settings.EnableCursorControl ||
+            _settings.ClickThrough ||
+            _settings.MovementMode != MovementMode.FreeRoam ||
+            _cursorGrabActive ||
+            _cursorGrabCooldown > 0 ||
+            cursor is not { IsValid: true } c ||
+            c.AnyButtonDown)
+        {
+            return false;
+        }
+
+        if (!_manifest.Animations.ContainsKey("walk") && !_manifest.Animations.ContainsKey("walkLeft"))
+        {
+            return false;
+        }
+
+        return c.Y <= _y + (16.0 * dpi) && Math.Abs(c.X - _x) <= 92.0 * dpi;
+    }
+
+    private void TryStartHoverCursorGrab(
+        double dt,
+        double dpi,
+        double margin,
+        MonitorDescriptor monitor,
+        CursorSnapshot? cursor,
+        bool allowCursorControl)
+    {
+        if (!allowCursorControl ||
+            !CanStartCursorGrab(cursor, dpi) ||
+            State is not (PetState.Idle or PetState.Sit or PetState.Happy) ||
+            cursor is not { IsValid: true } c)
+        {
+            _cursorHoverStillSec = 0;
+            return;
+        }
+
+        double spriteTop = _y - (_manifest.FrameHeight * _settings.Scale * dpi * _manifest.Anchor.Y);
+        double reachX = Math.Max(68.0 * dpi, margin * 1.55);
+        bool inReach = Math.Abs(c.X - _x) <= reachX && c.Y >= spriteTop - (18.0 * dpi) && c.Y <= _y + (10.0 * dpi);
+        if (!inReach || c.SpeedPxPerSec > 95.0 * dpi)
+        {
+            _cursorHoverStillSec = 0;
+            _cursorStillRefX = c.X;
+            _cursorStillRefY = c.Y;
+            return;
+        }
+
+        if (Hypot(c.X - _cursorStillRefX, c.Y - _cursorStillRefY) > 12.0 * dpi)
+        {
+            _cursorHoverStillSec = 0;
+            _cursorStillRefX = c.X;
+            _cursorStillRefY = c.Y;
+            return;
+        }
+
+        _cursorHoverStillSec += dt;
+        if (_cursorHoverStillSec >= 1.10)
+        {
+            _cursorHoverStillSec = 0;
+            StartCursorGrab(c, dpi, monitor, preferTug: _random.NextDouble() < 0.50);
+        }
+    }
+
+    private void StartCursorGrab(CursorSnapshot c, double dpi, MonitorDescriptor monitor, bool preferTug)
+    {
+        double minSafeX = monitor.WorkArea.Left + (72.0 * dpi);
+        double maxSafeX = Math.Max(minSafeX, monitor.WorkArea.Right - (72.0 * dpi));
+        double midX = (minSafeX + maxSafeX) * 0.5;
+        double dir = _x <= midX ? 1.0 : -1.0;
+
+        double travelDip = preferTug ? 195.0 : 120.0;
+        double targetX = Math.Clamp(_x + (dir * travelDip * dpi), minSafeX, maxSafeX);
+        if (Math.Abs(targetX - _x) < 42.0 * dpi)
+        {
+            dir = -dir;
+            targetX = Math.Clamp(_x + (dir * travelDip * dpi), minSafeX, maxSafeX);
+        }
+
+        _cursorGrabActive = true;
+        _cursorGrabIsTug = preferTug;
+        _cursorGrabElapsed = 0;
+        _cursorGrabDuration = preferTug ? 1.25 : 0.65;
+        _cursorGrabDirection = dir;
+        _cursorGrabTargetX = targetX;
+        _cursorGrabStartY = Math.Clamp(c.Y, monitor.WorkArea.Top + (24.0 * dpi), monitor.WorkArea.Bottom - (24.0 * dpi));
+        _walkTargetX = targetX;
+        FacingRight = dir > 0;
+        EnterState(PetState.Walk, forceRestart: true);
+        _animation.SetClip(_manifest, StateToClipKey(PetState.Walk), "walk");
+        InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.Click));
+    }
+
+    private bool StepActiveCursorGrab(
+        double dt,
+        double dpi,
+        double margin,
+        MonitorDescriptor monitor,
+        IReadOnlyList<ScreenRect>? windowPlatforms,
+        IReadOnlyList<WindowPlatformInfo>? windowInfos,
+        CursorSnapshot? cursor,
+        bool allowCursorControl)
+    {
+        if (cursor is not { IsValid: true } c ||
+            c.AnyButtonDown ||
+            !allowCursorControl ||
+            !_settings.EnableCursorControl ||
+            _settings.ClickThrough ||
+            _settings.MovementMode != MovementMode.FreeRoam ||
+            State is PetState.Drag or PetState.Fall or PetState.Climb)
+        {
+            CancelCursorGrab(cooldownSec: 6.0);
+            return false;
+        }
+
+        // Alan-Becker shake-off: if user physically moves or flicks mouse away, instant release & recoil!
+        if (c.UserExternalDeltaPx > 7.5 * dpi)
+        {
+            double awayDir = c.X >= _x ? -1.0 : 1.0;
+            CancelCursorGrab(cooldownSec: 20.0);
+            FacingRight = awayDir < 0;
+            if (_settings.EnableGravity)
+            {
+                _vx = awayDir * 360.0 * dpi;
+                _vy = -250.0 * dpi;
+                _angularVelRad = awayDir * 4.5;
+                EnterState(PetState.Fall, forceRestart: true);
+            }
+            else
+            {
+                EnterState(PetState.Surprised, forceRestart: true);
+            }
+
+            InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.Click));
+            return true;
+        }
+
+        _cursorGrabElapsed += dt;
+
+        (double surfLeft, double surfRight, _) = ResolveSurfaceHorizontalBounds(monitor, windowPlatforms, windowInfos);
+        double minWalkX = surfLeft + margin;
+        double maxWalkX = Math.Max(minWalkX, surfRight - margin);
+        double clampedTarget = Math.Clamp(_cursorGrabTargetX, minWalkX, maxWalkX);
+
+        double speedPx = (_cursorGrabIsTug ? 1.45 : 1.75) * _settings.WalkSpeedDipPerSec * dpi;
+        double diff = clampedTarget - _x;
+        double stepDist = speedPx * dt;
+
+        if (Math.Abs(diff) <= Math.Max(3.0, stepDist) || _cursorGrabElapsed >= _cursorGrabDuration)
+        {
+            if (Math.Abs(diff) <= Math.Max(3.0, stepDist))
+            {
+                _x = clampedTarget;
+            }
+
+            _vx = 0;
+            CancelCursorGrab(cooldownSec: 20.0);
+            PetState finishState = HasSpecialClips && _random.NextDouble() < 0.45 ? PetState.Action : PetState.Happy;
+            EnterState(finishState, forceRestart: true);
+            return true;
+        }
+
+        FacingRight = diff > 0;
+        _animation.SetClip(_manifest, StateToClipKey(PetState.Walk), "walk");
+        _vx = FacingRight ? speedPx : -speedPx;
+        _x = Math.Clamp(_x + (_vx * dt), minWalkX, maxWalkX);
+        EnsureOnSurfaceIfGravity(monitor, windowPlatforms, windowInfos);
+
+        if (!_cursorGrabActive)
+        {
+            return true;
+        }
+
+        double grabLeadX = _x + (_cursorGrabDirection * Math.Max(22.0 * dpi, margin * 0.62));
+        double chestY = _y - (_manifest.FrameHeight * _settings.Scale * dpi * 0.45);
+        double blend = Math.Clamp(_cursorGrabElapsed / 0.14, 0.0, 1.0);
+        double grabY = _cursorGrabStartY + ((chestY - _cursorGrabStartY) * blend);
+
+        double safeCurX = Math.Clamp(grabLeadX, monitor.WorkArea.Left + (24.0 * dpi), monitor.WorkArea.Right - (24.0 * dpi));
+        double safeCurY = Math.Clamp(grabY, monitor.WorkArea.Top + (24.0 * dpi), monitor.WorkArea.Bottom - (24.0 * dpi));
+        DesiredCursorPosition = (safeCurX, safeCurY);
+        return true;
+    }
+
+    private void CancelCursorGrab(double cooldownSec)
+    {
+        _cursorGrabActive = false;
+        _cursorGrabElapsed = 0;
+        _cursorHoverStillSec = 0;
+        DesiredCursorPosition = null;
+        if (cooldownSec > _cursorGrabCooldown)
+        {
+            _cursorGrabCooldown = cooldownSec;
+        }
     }
 }

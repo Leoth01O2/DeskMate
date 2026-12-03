@@ -12,7 +12,7 @@ public sealed class AppSettings
 
     /// <summary>Settings schema version for future migrations.</summary>
     [JsonPropertyName("schemaVersion")]
-    public int SchemaVersion { get; set; } = 8;
+    public int SchemaVersion { get; set; } = 9;
 
     /// <summary>Identifier of the active character pack.</summary>
     [JsonPropertyName("activeCharacterId")]
@@ -110,6 +110,10 @@ public sealed class AppSettings
     [JsonPropertyName("enableCursorPlay")]
     public bool EnableCursorPlay { get; set; } = true;
 
+    /// <summary>Allows the pet to playfully push or carry the real OS mouse cursor (auto-releases on any user input).</summary>
+    [JsonPropertyName("enableCursorControl")]
+    public bool EnableCursorControl { get; set; } = true;
+
     /// <summary>Allows the pet to bounce/tilt subtly in rhythm with active system audio output.</summary>
     [JsonPropertyName("enableAudioVibe")]
     public bool EnableAudioVibe { get; set; } = true;
@@ -172,6 +176,12 @@ public sealed class AppSettings
         {
             SquadCharacterIds ??= [];
             SchemaVersion = 8;
+        }
+
+        if (SchemaVersion < 9)
+        {
+            EnableCursorControl = true;
+            SchemaVersion = 9;
         }
 
         SquadCharacterIds = (SquadCharacterIds ?? [])
@@ -243,6 +253,7 @@ public sealed class AppSettings
         ActivityFrequency = ActivityFrequency,
         EnableThrowBounce = EnableThrowBounce,
         EnableCursorPlay = EnableCursorPlay,
+        EnableCursorControl = EnableCursorControl,
         EnableAudioVibe = EnableAudioVibe,
         SquadCharacterIds = [.. SquadCharacterIds]
     };

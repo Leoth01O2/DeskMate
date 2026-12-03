@@ -68,6 +68,9 @@ public sealed class PetRuntimeHost : IDisposable
     private List<string> _packWarnings = [];
 
     private FocusTimerEvent? _deferredFocusEvent;
+    private PetAgentInstance? _cursorControlOwner;
+    private (int X, int Y)? _lastInjectedCursorPos;
+    private double _globalCursorControlCooldown;
     private bool _hasLastCursorPos;
     private int _lastCursorX;
     private int _lastCursorY;
@@ -221,6 +224,11 @@ public sealed class PetRuntimeHost : IDisposable
         }
 
         RenumberSquadSlots();
+        if (ReferenceEquals(_cursorControlOwner, removed))
+        {
+            _cursorControlOwner = null;
+            _lastInjectedCursorPos = null;
+        }
         PruneUnusedFrameCaches();
         _squadCoordinator.Reset();
         SaveSettings();
@@ -237,6 +245,11 @@ public sealed class PetRuntimeHost : IDisposable
 
         for (int i = _agents.Count - 1; i >= 1; i--)
         {
+            if (ReferenceEquals(_cursorControlOwner, _agents[i]))
+            {
+                _cursorControlOwner = null;
+                _lastInjectedCursorPos = null;
+            }
             _agents[i].Dispose();
             _agents.RemoveAt(i);
         }
@@ -451,6 +464,24 @@ public sealed class PetRuntimeHost : IDisposable
     public void SetAudioVibeEnabled(bool enabled)
     {
         _settings.EnableAudioVibe = enabled;
+        SaveSettings();
+        StateOrSettingsChanged?.Invoke();
+    }
+
+    public void SetCursorControlEnabled(bool enabled)
+    {
+        _settings.EnableCursorControl = enabled;
+        if (!enabled)
+        {
+            _cursorControlOwner = null;
+            _lastInjectedCursorPos = null;
+        }
+
+        foreach (PetAgentInstance agent in _agents)
+        {
+            agent.Fsm.ApplySettings(_settings, agent.ActiveMonitor);
+        }
+
         SaveSettings();
         StateOrSettingsChanged?.Invoke();
     }
@@ -967,6 +998,11 @@ public sealed class PetRuntimeHost : IDisposable
             PresentFocusEvent(pending);
         }
 
+        if (_globalCursorControlCooldown > 0)
+        {
+            _globalCursorControlCooldown = Math.Max(0, _globalCursorControlCooldown - dt);
+        }
+
         CursorSnapshot? cursorSnapshot = SampleSharedCursor(dt);
         double audioPeak = _settings.EnableAudioVibe ? _audioMeter.ReadPeakLevel() : 0.0;
 
@@ -975,6 +1011,11 @@ public sealed class PetRuntimeHost : IDisposable
         {
             if (agent.HiddenByFullscreen)
             {
+                if (ReferenceEquals(_cursorControlOwner, agent))
+                {
+                    _cursorControlOwner = null;
+                    _lastInjectedCursorPos = null;
+                }
                 continue;
             }
 
@@ -992,7 +1033,16 @@ public sealed class PetRuntimeHost : IDisposable
                     : new WindowPlatformInfo(nint.Zero, default);
             }
 
-            agent.Fsm.Step(dt, agent.ActiveMonitor, null, winInfos, attachedWindowState, cursorSnapshot, audioPeak);
+            bool allowCursorControl = _settings.EnableCursorControl &&
+                !_settings.ClickThrough &&
+                (ReferenceEquals(_cursorControlOwner, agent) || (_cursorControlOwner is null && _globalCursorControlCooldown <= 0));
+
+            agent.Fsm.Step(dt, agent.ActiveMonitor, null, winInfos, attachedWindowState, cursorSnapshot, audioPeak, allowCursorControl);
+
+            if (_cursorControlOwner is null && agent.Fsm.IsControllingCursor)
+            {
+                _cursorControlOwner = agent;
+            }
 
             if (agent.Fsm.IsRidingMovingWindow)
             {
@@ -1010,6 +1060,8 @@ public sealed class PetRuntimeHost : IDisposable
         {
             _squadCoordinator.Update(dt, _fsmScratch, primary.ActiveMonitor, _settings);
         }
+
+        ApplyActiveCursorControl();
 
         foreach (PetAgentInstance agent in _agents)
         {
@@ -1054,8 +1106,17 @@ public sealed class PetRuntimeHost : IDisposable
 
     private CursorSnapshot? SampleSharedCursor(double dt)
     {
-        if (_settings.EnableCursorPlay && WindowsScreenService.TryGetCursorPosition(out int cx, out int cy))
+        if ((_settings.EnableCursorPlay || _settings.EnableCursorControl) && WindowsScreenService.TryGetCursorPosition(out int cx, out int cy))
         {
+            bool anyButtonDown = WindowsScreenService.IsAnyMouseButtonDown();
+            double userExternalDelta = 0.0;
+            if (_cursorControlOwner is not null && _lastInjectedCursorPos is (int lx, int ly))
+            {
+                double edx = cx - lx;
+                double edy = cy - ly;
+                userExternalDelta = Math.Sqrt((edx * edx) + (edy * edy));
+            }
+
             double speed = 0;
             if (_hasLastCursorPos && dt > 0.001)
             {
@@ -1067,11 +1128,42 @@ public sealed class PetRuntimeHost : IDisposable
             _lastCursorX = cx;
             _lastCursorY = cy;
             _hasLastCursorPos = true;
-            return new CursorSnapshot(cx, cy, speed, IsValid: true);
+            return new CursorSnapshot(cx, cy, speed, IsValid: true, AnyButtonDown: anyButtonDown, UserExternalDeltaPx: userExternalDelta);
         }
 
         _hasLastCursorPos = false;
         return null;
+    }
+
+    private void ApplyActiveCursorControl()
+    {
+        if (_cursorControlOwner is null)
+        {
+            return;
+        }
+
+        if (_settings.EnableCursorControl &&
+            !_settings.ClickThrough &&
+            !_cursorControlOwner.HiddenByFullscreen &&
+            !WindowsScreenService.IsAnyMouseButtonDown() &&
+            _cursorControlOwner.Fsm.DesiredCursorPosition is (double tx, double ty))
+        {
+            int ix = (int)Math.Round(tx);
+            int iy = (int)Math.Round(ty);
+            if (WindowsScreenService.TrySetCursorPosition(ix, iy))
+            {
+                _lastInjectedCursorPos = (ix, iy);
+                _lastCursorX = ix;
+                _lastCursorY = iy;
+                _hasLastCursorPos = true;
+            }
+
+            return;
+        }
+
+        _cursorControlOwner = null;
+        _lastInjectedCursorPos = null;
+        _globalCursorControlCooldown = 16.0;
     }
 
     private void UpdatePerformanceCounters(double now, double dt)
