@@ -4,6 +4,7 @@ using DeskMate.App.Host;
 using DeskMate.App.Infrastructure;
 using DeskMate.App.Views;
 using DeskMate.Core.Models;
+using DeskMate.Platform.Windows.Services;
 
 namespace DeskMate.Platform.Tests;
 
@@ -47,6 +48,16 @@ public sealed class CharacterEditorSmokeTests
                 editEditor.UpdateAnchorFloorLineVisual();
                 Assert.True(editEditor.PreviewFloorLine.Margin.Top < 145);
                 editEditor.Close();
+
+                QuickReminderDialog quickDlg = new(AppLanguage.Vi);
+                quickDlg.Measure(new System.Windows.Size(410, 320));
+                quickDlg.Arrange(new System.Windows.Rect(0, 0, 410, 320));
+                quickDlg.UpdateLayout();
+                quickDlg.Close();
+
+                using WindowsAudioMeter audioMeter = new();
+                double peak = audioMeter.ReadPeakLevel();
+                Assert.InRange(peak, 0.0, 1.0);
             }
             catch (Exception ex)
             {

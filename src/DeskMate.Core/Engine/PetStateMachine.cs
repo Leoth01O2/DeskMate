@@ -72,6 +72,16 @@ public sealed class PetStateMachine
     private double _cursorChaseCooldown;
     private double _cursorDodgeCooldown;
 
+    // Audio Beat Vibe state (visual-only rhythmic bounce/tilt driven by CoreAudio peak output).
+    private double _audioAvgEnergy;
+    private double _audioSmoothEnergy;
+    private double _audioBeatImpulse;
+    private double _audioBeatCooldown;
+    private double _audioBeatSign = 1.0;
+    private double _audioGroovePhase;
+    private double _audioVisualLiftPx;
+    private double _audioVisualTiltRad;
+
     // Petting gesture accumulator (horizontal reversals over the pet while hovering).
     private double _lastHoverX;
     private double _lastHoverDelta;
@@ -102,6 +112,9 @@ public sealed class PetStateMachine
 
     /// <summary>True on ticks where an attached application window moved.</summary>
     public bool IsRidingMovingWindow { get; private set; }
+
+    /// <summary>True while active audio playback is driving a beat vibe animation.</summary>
+    public bool IsAudioVibing { get; private set; }
 
     /// <summary>Bottom-center X coordinate in physical screen pixels.</summary>
     public double BottomCenterX => _x;
@@ -162,7 +175,8 @@ public sealed class PetStateMachine
         IReadOnlyList<ScreenRect>? windowPlatforms = null,
         IReadOnlyList<WindowPlatformInfo>? windowInfos = null,
         WindowPlatformInfo? attachedWindowState = null,
-        CursorSnapshot? cursor = null)
+        CursorSnapshot? cursor = null,
+        double audioPeakLevel = 0.0)
     {
         // Clamp delta time to prevent teleporting after OS sleep/freeze.
         double dt = Math.Clamp(dtSeconds, 0.0, MaxDeltaSeconds);
@@ -388,13 +402,14 @@ public sealed class PetStateMachine
         }
 
         _animation.Advance(dt);
+        UpdateAudioBeatVibe(dt, dpi, audioPeakLevel);
         return CurrentPose;
     }
 
     /// <summary>Current pose without advancing time.</summary>
     public PetPose CurrentPose => new(
         _x,
-        _y,
+        _y - _audioVisualLiftPx,
         FacingRight,
         State,
         _animation.CurrentClipKey,
@@ -402,7 +417,7 @@ public sealed class PetStateMachine
         _animation.CurrentRow,
         _animation.CurrentColumn,
         _animation.CurrentSheet,
-        _rotationRad);
+        _rotationRad + _audioVisualTiltRad);
 
     /// <summary>Begins dragging from cursor screen coordinate.</summary>
     public void StartDrag(double cursorX, double cursorY)
@@ -419,6 +434,10 @@ public sealed class PetStateMachine
         _angularVelRad = 0;
         _isSlidingOnSurface = false;
         _bounceCountThisFall = 0;
+        _audioBeatImpulse = 0;
+        _audioVisualLiftPx = 0;
+        _audioVisualTiltRad = 0;
+        IsAudioVibing = false;
         RecordDragSample(_x, _y, 0);
         EnterState(PetState.Drag, forceRestart: true);
         InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.Drag));
@@ -671,8 +690,8 @@ public sealed class PetStateMachine
         _lastHoverX = cursorX;
     }
 
-    /// <summary>Plays a friendly wave animation and fires a break reminder prompt.</summary>
-    public void TriggerBreakReminder()
+    /// <summary>Plays a friendly wave or happy animation without raising the periodic break dialogue.</summary>
+    public void TriggerAttentionWave()
     {
         if (State is PetState.Drag or PetState.Fall)
         {
@@ -681,6 +700,17 @@ public sealed class PetStateMachine
 
         PetState target = _manifest.Animations.ContainsKey("wave") ? PetState.Wave : PetState.Happy;
         EnterState(target, forceRestart: true);
+    }
+
+    /// <summary>Plays a friendly wave animation and fires a break reminder prompt.</summary>
+    public void TriggerBreakReminder()
+    {
+        if (State is PetState.Drag or PetState.Fall)
+        {
+            return;
+        }
+
+        TriggerAttentionWave();
         InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.BreakReminder, IsBreakReminder: true));
     }
 
@@ -1807,4 +1837,82 @@ public sealed class PetStateMachine
     private double GetScaledHalfWidth(double dpiScale) => _manifest.FrameWidth * _settings.Scale * dpiScale * 0.35;
 
     private double GetScaledHalfHeight(double dpiScale) => _manifest.FrameHeight * _settings.Scale * dpiScale * 0.5;
+
+    private void UpdateAudioBeatVibe(double dt, double dpi, double rawPeak)
+    {
+        double peak = Math.Clamp(double.IsFinite(rawPeak) ? rawPeak : 0.0, 0.0, 1.0);
+        bool vibeEligible = _settings.EnableAudioVibe && State is PetState.Idle or PetState.Sit or PetState.Happy;
+
+        if (!_settings.EnableAudioVibe)
+        {
+            _audioAvgEnergy = 0;
+            _audioSmoothEnergy = 0;
+            _audioBeatImpulse = 0;
+            _audioBeatCooldown = 0;
+            _audioVisualLiftPx = 0;
+            _audioVisualTiltRad = 0;
+            IsAudioVibing = false;
+            return;
+        }
+
+        if (_audioBeatCooldown > 0)
+        {
+            _audioBeatCooldown = Math.Max(0.0, _audioBeatCooldown - dt);
+        }
+
+        if (!vibeEligible)
+        {
+            _audioBeatImpulse = Math.Max(0.0, _audioBeatImpulse - (dt * 6.5));
+            double decay = Math.Exp(-dt * 18.0);
+            _audioVisualLiftPx = _audioVisualLiftPx * decay < 0.05 ? 0.0 : _audioVisualLiftPx * decay;
+            _audioVisualTiltRad = Math.Abs(_audioVisualTiltRad * decay) < 0.003 ? 0.0 : _audioVisualTiltRad * decay;
+            IsAudioVibing = false;
+            return;
+        }
+
+        double smoothRate = peak > _audioSmoothEnergy ? 18.0 : 5.5;
+        _audioSmoothEnergy += (peak - _audioSmoothEnergy) * (1.0 - Math.Exp(-dt * smoothRate));
+        _audioAvgEnergy += (peak - _audioAvgEnergy) * (1.0 - Math.Exp(-dt * 2.8));
+
+        if (peak >= 0.075 &&
+            peak > (_audioAvgEnergy * 1.24) + 0.03 &&
+            _audioBeatCooldown <= 0.0)
+        {
+            double punch = Math.Clamp((peak - _audioAvgEnergy) * 2.4, 0.55, 1.0);
+            _audioBeatImpulse = Math.Max(_audioBeatImpulse, punch);
+            _audioBeatSign = -_audioBeatSign;
+            _audioBeatCooldown = 0.21;
+        }
+
+        _audioBeatImpulse = Math.Max(0.0, _audioBeatImpulse - (dt * 4.2));
+        if (_audioSmoothEnergy >= 0.05)
+        {
+            _audioGroovePhase = (_audioGroovePhase + (dt * 7.8)) % (Math.PI * 2.0);
+        }
+
+        double beatBounce = _audioBeatImpulse * (2.0 - _audioBeatImpulse);
+        double grooveBounce = _audioSmoothEnergy >= 0.06
+            ? Math.Max(0.0, Math.Sin(_audioGroovePhase)) * Math.Clamp(_audioSmoothEnergy, 0.0, 0.45) * 4.2
+            : 0.0;
+        double liftDip = (beatBounce * 6.5) + grooveBounce;
+        double targetLiftPx = Math.Clamp(liftDip * dpi, 0.0, 10.0 * dpi);
+        double grooveTilt = _audioSmoothEnergy >= 0.06 ? Math.Sin(_audioGroovePhase * 0.5) * 0.032 : 0.0;
+        double targetTiltRad = (_audioBeatSign * 0.095 * _audioBeatImpulse) + grooveTilt;
+
+        double settleFactor = 1.0 - Math.Exp(-dt * 24.0);
+        _audioVisualLiftPx += (targetLiftPx - _audioVisualLiftPx) * settleFactor;
+        _audioVisualTiltRad += (targetTiltRad - _audioVisualTiltRad) * settleFactor;
+
+        if (_audioVisualLiftPx < 0.08 && targetLiftPx < 0.05)
+        {
+            _audioVisualLiftPx = 0.0;
+        }
+
+        if (Math.Abs(_audioVisualTiltRad) < 0.003 && Math.Abs(targetTiltRad) < 0.002)
+        {
+            _audioVisualTiltRad = 0.0;
+        }
+
+        IsAudioVibing = _audioVisualLiftPx >= 0.20 || Math.Abs(_audioVisualTiltRad) >= 0.005 || _audioSmoothEnergy >= 0.05;
+    }
 }

@@ -513,4 +513,46 @@ public sealed class PetStateMachineTests
         double distToCursor = Math.Abs(fsm.BottomCenterX - targetCursorX);
         Assert.InRange(distToCursor, 25, 70);
     }
+
+    [Fact]
+    public void AudioBeatVibe_BouncesVisuallyOnBeatWithoutShiftingGround_AndStopsWhenSilentOrDisabled()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new() { MovementMode = MovementMode.Pinned, EnableAudioVibe = true };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource());
+
+        double groundedY = fsm.BottomCenterY;
+
+        // Baseline silence followed by strong beat peak triggers visual lift & subtle tilt while logical floor position stays anchored.
+        fsm.Step(0.02, monitor, audioPeakLevel: 0.01);
+        PetPose vibingPose = default;
+        for (int i = 0; i < 6; i++)
+        {
+            vibingPose = fsm.Step(0.02, monitor, audioPeakLevel: 0.72);
+        }
+
+        Assert.True(fsm.IsAudioVibing);
+        Assert.Equal(groundedY, fsm.BottomCenterY);
+        Assert.True(vibingPose.BottomCenterY < groundedY);
+        Assert.True(Math.Abs(vibingPose.RotationRadians) > 0.005);
+
+        // Returning to silence settles visual lift & rotation cleanly back to 0.
+        PetPose settled = default;
+        for (int i = 0; i < 90; i++)
+        {
+            settled = fsm.Step(0.02, monitor, audioPeakLevel: 0.0);
+        }
+
+        Assert.False(fsm.IsAudioVibing);
+        Assert.Equal(groundedY, settled.BottomCenterY, precision: 2);
+        Assert.Equal(0.0, settled.RotationRadians, precision: 3);
+
+        // Disabling EnableAudioVibe immediately suppresses beat response even at full amplitude.
+        settings.EnableAudioVibe = false;
+        fsm.ApplySettings(settings, monitor);
+        PetPose disabledPose = fsm.Step(0.02, monitor, audioPeakLevel: 0.95);
+        Assert.False(fsm.IsAudioVibing);
+        Assert.Equal(groundedY, disabledPose.BottomCenterY);
+        Assert.Equal(0.0, disabledPose.RotationRadians);
+    }
 }

@@ -8,6 +8,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DeskMate.App.Host;
 using DeskMate.App.Localization;
+using DeskMate.Core.Engine;
 using DeskMate.Core.Models;
 using DeskMate.Platform.Windows.Lifecycle;
 using DeskMate.Platform.Windows.Rendering;
@@ -134,6 +135,7 @@ public partial class SettingsWindow : Window
             WindowPerchCheck.IsChecked = s.PerchOnWindows;
             ThrowBounceCheck.IsChecked = s.EnableThrowBounce;
             CursorPlayCheck.IsChecked = s.EnableCursorPlay;
+            AudioVibeCheck.IsChecked = s.EnableAudioVibe;
 
             BreakEnableCheck.IsChecked = s.BreakReminderEnabled;
             BreakIntervalSlider.Value = s.BreakIntervalMinutes;
@@ -202,6 +204,7 @@ public partial class SettingsWindow : Window
         WindowPerchCheck.Content = Localizer.Get(lang, "WindowPerchLabel");
         ThrowBounceCheck.Content = Localizer.Get(lang, "ThrowBounceLabel");
         CursorPlayCheck.Content = Localizer.Get(lang, "CursorPlayLabel");
+        AudioVibeCheck.Content = Localizer.Get(lang, "AudioVibeLabel");
 
         BreakTitleText.Text = Localizer.Get(lang, "BreakSectionTitle");
         BreakEnableCheck.Content = Localizer.Get(lang, "BreakEnableLabel");
@@ -209,6 +212,16 @@ public partial class SettingsWindow : Window
         BreakResetSleepCheck.Content = Localizer.Get(lang, "BreakResetSleepLabel");
         TestBreakBtn.Content = Localizer.Get(lang, "BtnTestBreak");
         ResetBreakBtn.Content = Localizer.Get(lang, "BtnResetBreak");
+
+        FocusTitleText.Text = Localizer.Get(lang, "FocusSectionTitle");
+        StartPomodoroBtn.Content = Localizer.Get(lang, "BtnStartPomodoro");
+        Quick5Btn.Content = Localizer.Get(lang, "BtnStartQuick5");
+        Quick10Btn.Content = Localizer.Get(lang, "BtnStartQuick10");
+        Quick15Btn.Content = Localizer.Get(lang, "BtnStartQuick15");
+        Quick30Btn.Content = Localizer.Get(lang, "BtnStartQuick30");
+        QuickCustomBtn.Content = Localizer.Get(lang, "BtnCustomReminder");
+        StopFocusBtn.Content = Localizer.Get(lang, "BtnStopTimer");
+        UpdateFocusUi(lang);
 
         DisplayHeaderText.Text = Localizer.Get(lang, "DisplayHeader");
         DisplayDescText.Text = Localizer.Get(lang, "DisplayDesc");
@@ -424,6 +437,8 @@ public partial class SettingsWindow : Window
             ? $"{Localizer.Get(lang, "BreakNextIn")} {remaining:mm\\:ss}"
             : $"{Localizer.Get(lang, "BreakNextIn")} --:--";
 
+        UpdateFocusUi(lang);
+
         DiagWarningsBody.Text = snap.PackWarnings.Count == 0
             ? Localizer.Get(lang, "NoWarnings")
             : string.Join(Environment.NewLine, snap.PackWarnings);
@@ -637,6 +652,7 @@ public partial class SettingsWindow : Window
         bool windowPerch = WindowPerchCheck.IsChecked == true;
         bool throwBounce = ThrowBounceCheck.IsChecked == true;
         bool cursorPlay = CursorPlayCheck.IsChecked == true;
+        bool audioVibe = AudioVibeCheck.IsChecked == true;
         _host.UpdateSettings(s =>
         {
             s.EnableGravity = gravity;
@@ -646,6 +662,7 @@ public partial class SettingsWindow : Window
             s.PerchOnWindows = windowPerch;
             s.EnableThrowBounce = throwBounce;
             s.EnableCursorPlay = cursorPlay;
+            s.EnableAudioVibe = audioVibe;
         });
     }
 
@@ -693,6 +710,80 @@ public partial class SettingsWindow : Window
     private void OnResetBreakClicked(object sender, RoutedEventArgs e)
     {
         _host.ResetBreakReminderTimer();
+        RefreshDiagnostics();
+    }
+
+    private void UpdateFocusUi(AppLanguage lang)
+    {
+        FocusTimerSnapshot snap = _host.GetFocusSnapshot();
+        PauseFocusBtn.IsEnabled = snap.IsActive;
+        StopFocusBtn.IsEnabled = snap.IsActive;
+        PauseFocusBtn.Content = Localizer.Get(lang, snap.IsPaused ? "BtnResumeTimer" : "BtnPauseTimer");
+
+        if (!snap.IsActive)
+        {
+            FocusStatusText.Text = Localizer.Get(lang, "FocusStatusIdle");
+            return;
+        }
+
+        TimeSpan rem = TimeSpan.FromSeconds(snap.RemainingSeconds);
+        string remText = $"{rem:mm\\:ss}";
+        string baseText = snap.Mode switch
+        {
+            FocusTimerMode.PomodoroFocus => string.Format(
+                System.Globalization.CultureInfo.CurrentCulture,
+                Localizer.Get(lang, "FocusStatusPomodoroWork"),
+                remText,
+                snap.CompletedPomodoros),
+            FocusTimerMode.PomodoroBreak => string.Format(
+                System.Globalization.CultureInfo.CurrentCulture,
+                Localizer.Get(lang, "FocusStatusPomodoroBreak"),
+                remText),
+            _ => string.Format(
+                System.Globalization.CultureInfo.CurrentCulture,
+                Localizer.Get(lang, "FocusStatusQuick"),
+                remText) + (string.IsNullOrWhiteSpace(snap.Label) ? string.Empty : $" — \"{snap.Label}\"")
+        };
+
+        FocusStatusText.Text = snap.IsPaused
+            ? baseText + Localizer.Get(lang, "FocusPausedSuffix")
+            : baseText;
+    }
+
+    private void OnStartPomodoroClicked(object sender, RoutedEventArgs e)
+    {
+        _host.StartPomodoro(25, 5);
+        RefreshDiagnostics();
+    }
+
+    private void OnQuickPresetClicked(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button btn && int.TryParse(btn.Tag?.ToString(), out int mins))
+        {
+            _host.StartQuickReminder(mins);
+            RefreshDiagnostics();
+        }
+    }
+
+    private void OnQuickCustomClicked(object sender, RoutedEventArgs e)
+    {
+        QuickReminderDialog dlg = new(_host.Settings.Language) { Owner = this };
+        if (dlg.ShowDialog() == true)
+        {
+            _host.StartQuickReminder(dlg.SelectedMinutes, dlg.ReminderNote);
+            RefreshDiagnostics();
+        }
+    }
+
+    private void OnPauseFocusClicked(object sender, RoutedEventArgs e)
+    {
+        _host.ToggleFocusTimerPause();
+        RefreshDiagnostics();
+    }
+
+    private void OnStopFocusClicked(object sender, RoutedEventArgs e)
+    {
+        _host.StopFocusTimer();
         RefreshDiagnostics();
     }
 

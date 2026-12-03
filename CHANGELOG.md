@@ -2,6 +2,16 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.8.0] - 2026-12-04
+
+### Added
+- **Audio Beat Vibe (`WindowsAudioMeter` & Visual Rhythm Simulation):**
+  - Added pure Win32 COM Core Audio peak metering (`IAudioMeterInformation.GetPeakValue`) via `WindowsAudioMeter` with automatic default render device rebinding and safe fallback on silent or headless systems (zero audio capture/recording and zero third-party packages).
+  - Pets gently bounce and tilt (`_audioVisualLiftPx` / `_audioVisualTiltRad`) in rhythm with system music playback while resting/happy without altering grounded floor physics, automatically dropping back to power-saving idle cadence during silence.
+- **Quick Reminder & Mini Pomodoro (`FocusTimerService` + Tray & Settings Controls):**
+  - Added `FocusTimerService` managing independent 25m/5m Mini Pomodoro sprints and one-shot Quick Reminders (`1..240` min) with pause/resume, optional reminder notes, snooze, and interactive action buttons (`5m Break` / `Next 25m` / `Done` / `+5m`) directly inside the desktop speech bubble.
+  - Added the **`Pomodoro & Quick Timer`** submenu in `TrayIconController`, a live Mini Pomodoro & Quick Timer card in `SettingsWindow`, and a theme-matched `QuickReminderDialog` (`SchemaVersion = 7`).
+
 ## [1.7.0] - 2026-12-04
 
 ### Added

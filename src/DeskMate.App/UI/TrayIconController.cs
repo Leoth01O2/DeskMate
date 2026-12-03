@@ -1,6 +1,7 @@
 using System.IO;
 using DeskMate.App.Host;
 using DeskMate.App.Localization;
+using DeskMate.Core.Engine;
 using DeskMate.Core.Models;
 using DeskMate.Platform.Windows.Lifecycle;
 using Forms = System.Windows.Forms;
@@ -18,6 +19,7 @@ public sealed class TrayIconController : IDisposable
     private readonly Forms.NotifyIcon _notifyIcon;
     private readonly Forms.ContextMenuStrip _menu;
     private Icon? _ownedIcon;
+    private Views.QuickReminderDialog? _quickReminderDialog;
     private bool _disposed;
 
     public TrayIconController(PetRuntimeHost host, Action openSettingsAction, Action exitAction)
@@ -131,6 +133,63 @@ public sealed class TrayIconController : IDisposable
         cursorPlay.Click += (_, _) => _host.SetCursorPlayEnabled(!_host.Settings.EnableCursorPlay);
         _menu.Items.Add(cursorPlay);
 
+        Forms.ToolStripMenuItem audioVibe = new(Localizer.Get(lang, "TrayAudioVibe"))
+        {
+            Checked = settings.EnableAudioVibe
+        };
+        audioVibe.Click += (_, _) => _host.SetAudioVibeEnabled(!_host.Settings.EnableAudioVibe);
+        _menu.Items.Add(audioVibe);
+
+        FocusTimerSnapshot focusSnap = _host.GetFocusSnapshot();
+        string focusTitle = Localizer.Get(lang, "TrayFocusMenu");
+        if (focusSnap.IsActive)
+        {
+            TimeSpan rem = TimeSpan.FromSeconds(focusSnap.RemainingSeconds);
+            string paused = focusSnap.IsPaused ? Localizer.Get(lang, "FocusPausedSuffix") : string.Empty;
+            focusTitle = $"{focusTitle} ({rem:mm\\:ss}{paused})";
+        }
+
+        Forms.ToolStripMenuItem focusMenu = new(focusTitle)
+        {
+            Checked = focusSnap.IsActive
+        };
+
+        if (focusSnap.IsActive)
+        {
+            string pauseText = Localizer.Get(lang, focusSnap.IsPaused ? "TrayFocusResume" : "TrayFocusPause");
+            Forms.ToolStripMenuItem pauseFocus = new(pauseText);
+            pauseFocus.Click += (_, _) => _host.ToggleFocusTimerPause();
+            focusMenu.DropDownItems.Add(pauseFocus);
+
+            if (focusSnap.Mode == FocusTimerMode.PomodoroFocus)
+            {
+                Forms.ToolStripMenuItem breakNow = new(Localizer.Get(lang, "TrayFocusBreakNow"));
+                breakNow.Click += (_, _) => _host.StartPomodoroBreak(5);
+                focusMenu.DropDownItems.Add(breakNow);
+            }
+
+            Forms.ToolStripMenuItem stopFocus = new(Localizer.Get(lang, "TrayFocusStop"));
+            stopFocus.Click += (_, _) => _host.StopFocusTimer();
+            focusMenu.DropDownItems.Add(stopFocus);
+            focusMenu.DropDownItems.Add(new Forms.ToolStripSeparator());
+        }
+
+        Forms.ToolStripMenuItem startPomodoro = new(Localizer.Get(lang, "TrayPomodoroStart"));
+        startPomodoro.Click += (_, _) => _host.StartPomodoro(25, 5);
+        focusMenu.DropDownItems.Add(startPomodoro);
+        focusMenu.DropDownItems.Add(new Forms.ToolStripSeparator());
+
+        AddQuickPresetMenuItem(focusMenu, lang, "TrayQuick5m", 5);
+        AddQuickPresetMenuItem(focusMenu, lang, "TrayQuick10m", 10);
+        AddQuickPresetMenuItem(focusMenu, lang, "TrayQuick15m", 15);
+        AddQuickPresetMenuItem(focusMenu, lang, "TrayQuick30m", 30);
+
+        Forms.ToolStripMenuItem customReminder = new(Localizer.Get(lang, "TrayQuickCustom"));
+        customReminder.Click += (_, _) => OpenQuickReminderDialog();
+        focusMenu.DropDownItems.Add(customReminder);
+
+        _menu.Items.Add(focusMenu);
+
         Forms.ToolStripMenuItem breakToggle = new($"{Localizer.Get(lang, "TrayBreakEnabled")} ({settings.BreakIntervalMinutes}m)")
         {
             Checked = settings.BreakReminderEnabled
@@ -151,6 +210,44 @@ public sealed class TrayIconController : IDisposable
         Forms.ToolStripMenuItem exit = new(Localizer.Get(lang, "TrayExit"));
         exit.Click += (_, _) => _exitAction();
         _menu.Items.Add(exit);
+    }
+
+    private void AddQuickPresetMenuItem(Forms.ToolStripMenuItem parent, AppLanguage lang, string key, int minutes)
+    {
+        Forms.ToolStripMenuItem item = new(Localizer.Get(lang, key));
+        item.Click += (_, _) => _host.StartQuickReminder(minutes);
+        parent.DropDownItems.Add(item);
+    }
+
+    private void OpenQuickReminderDialog()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (_quickReminderDialog is not null && _quickReminderDialog.IsVisible)
+        {
+            _quickReminderDialog.Activate();
+            return;
+        }
+
+        Views.QuickReminderDialog dlg = new(_host.Settings.Language);
+        _quickReminderDialog = dlg;
+        try
+        {
+            if (dlg.ShowDialog() == true)
+            {
+                _host.StartQuickReminder(dlg.SelectedMinutes, dlg.ReminderNote);
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_quickReminderDialog, dlg))
+            {
+                _quickReminderDialog = null;
+            }
+        }
     }
 
     private static Icon LoadTrayIcon()
@@ -197,6 +294,8 @@ public sealed class TrayIconController : IDisposable
         }
 
         _disposed = true;
+        _quickReminderDialog?.Close();
+        _quickReminderDialog = null;
         _notifyIcon.Visible = false;
         _notifyIcon.Dispose();
         _menu.Dispose();

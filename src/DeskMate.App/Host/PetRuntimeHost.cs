@@ -41,6 +41,8 @@ public sealed class PetRuntimeHost : IDisposable
     private readonly WindowsEnvironmentMonitor _envMonitor;
     private readonly DialogueEngine _dialogueEngine;
     private readonly BreakReminderService _breakReminder = new();
+    private readonly FocusTimerService _focusTimer = new();
+    private readonly WindowsAudioMeter _audioMeter = new();
     private readonly SpriteFrameCache _frameCache = new();
     private readonly LayeredSpriteWindow _petWindow;
     private readonly LayeredBubbleWindow _bubbleWindow;
@@ -65,7 +67,9 @@ public sealed class PetRuntimeHost : IDisposable
     private double _lastOpacity = -1;
 
     private double _bubbleRemainingSeconds;
-    private bool _bubbleIsBreak;
+    private BubblePromptKind _bubblePromptKind;
+    private string? _lastQuickReminderLabel;
+    private FocusTimerEvent? _deferredFocusEvent;
     private IReadOnlyList<WindowPlatformInfo> _windowInfos = [];
     private bool _hasLastCursorPos;
     private int _lastCursorX;
@@ -308,14 +312,84 @@ public sealed class PetRuntimeHost : IDisposable
         StateOrSettingsChanged?.Invoke();
     }
 
+    public void SetAudioVibeEnabled(bool enabled)
+    {
+        _settings.EnableAudioVibe = enabled;
+        SaveSettings();
+        StateOrSettingsChanged?.Invoke();
+    }
+
+    public FocusTimerSnapshot GetFocusSnapshot() => _focusTimer.GetSnapshot();
+
+    public void StartQuickReminder(int minutes, string? note = null)
+    {
+        _deferredFocusEvent = null;
+        _focusTimer.StartQuickReminder(minutes, note);
+        _lastQuickReminderLabel = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        _fsm.TriggerAttentionWave();
+
+        string suffix = string.IsNullOrWhiteSpace(note) ? string.Empty : $": \"{note.Trim()}\"";
+        string text = string.Format(
+            System.Globalization.CultureInfo.CurrentCulture,
+            Localizer.Get(_settings.Language, "FocusBubbleQuickStarted"),
+            Math.Clamp(minutes, 1, 240),
+            suffix);
+        ShowPromptBubble(text, BubblePromptKind.None, 4.2);
+        PresentCurrentPose(force: true);
+        StateOrSettingsChanged?.Invoke();
+    }
+
+    public void StartPomodoro(int focusMinutes = 25, int breakMinutes = 5)
+    {
+        _deferredFocusEvent = null;
+        _focusTimer.StartPomodoro(focusMinutes, breakMinutes);
+        _fsm.TriggerAttentionWave();
+
+        string text = string.Format(
+            System.Globalization.CultureInfo.CurrentCulture,
+            Localizer.Get(_settings.Language, "FocusBubblePomodoroStarted"),
+            Math.Clamp(focusMinutes, 5, 90));
+        ShowPromptBubble(text, BubblePromptKind.None, 4.2);
+        PresentCurrentPose(force: true);
+        StateOrSettingsChanged?.Invoke();
+    }
+
+    public void StartPomodoroBreak(int breakMinutes = 5)
+    {
+        _deferredFocusEvent = null;
+        _focusTimer.StartPomodoroBreak(breakMinutes);
+        StateOrSettingsChanged?.Invoke();
+    }
+
+    public void ToggleFocusTimerPause()
+    {
+        _focusTimer.TogglePause();
+        StateOrSettingsChanged?.Invoke();
+    }
+
+    public void StopFocusTimer(bool clearBubble = true)
+    {
+        _focusTimer.Stop();
+        _deferredFocusEvent = null;
+        if (clearBubble && _bubblePromptKind is BubblePromptKind.QuickReminder or BubblePromptKind.PomodoroFocusDone or BubblePromptKind.PomodoroBreakDone)
+        {
+            _bubbleWindow.Hide();
+            _bubbleRemainingSeconds = 0;
+            _bubblePromptKind = BubblePromptKind.None;
+        }
+
+        StateOrSettingsChanged?.Invoke();
+    }
+
     public void SetBreakReminderEnabled(bool enabled)
     {
         _settings.BreakReminderEnabled = enabled;
         _breakReminder.Configure(_settings.BreakReminderEnabled, _settings.BreakIntervalMinutes, _settings.ResetBreakOnSleep);
-        if (!enabled && _bubbleIsBreak)
+        if (!enabled && _bubblePromptKind == BubblePromptKind.BreakReminder)
         {
             _bubbleWindow.Hide();
             _bubbleRemainingSeconds = 0;
+            _bubblePromptKind = BubblePromptKind.None;
         }
 
         SaveSettings();
@@ -361,10 +435,11 @@ public sealed class PetRuntimeHost : IDisposable
     public void ResetBreakReminderTimer()
     {
         _breakReminder.AcknowledgeAndReset();
-        if (_bubbleIsBreak)
+        if (_bubblePromptKind == BubblePromptKind.BreakReminder)
         {
             _bubbleWindow.Hide();
             _bubbleRemainingSeconds = 0;
+            _bubblePromptKind = BubblePromptKind.None;
         }
 
         StateOrSettingsChanged?.Invoke();
@@ -481,22 +556,53 @@ public sealed class PetRuntimeHost : IDisposable
 
         _bubbleWindow.BreakDoneClicked += () =>
         {
+            BubblePromptKind kind = _bubblePromptKind;
             _bubbleRemainingSeconds = 0;
-            _bubbleIsBreak = false;
-            _breakReminder.AcknowledgeAndReset();
+            _bubblePromptKind = BubblePromptKind.None;
+
+            switch (kind)
+            {
+                case BubblePromptKind.BreakReminder:
+                    _breakReminder.AcknowledgeAndReset();
+                    break;
+                case BubblePromptKind.PomodoroFocusDone:
+                    StartPomodoroBreak(5);
+                    break;
+                case BubblePromptKind.PomodoroBreakDone:
+                    StartPomodoro(25, 5);
+                    break;
+                case BubblePromptKind.QuickReminder:
+                    break;
+            }
         };
 
         _bubbleWindow.BreakSnoozeClicked += () =>
         {
+            BubblePromptKind kind = _bubblePromptKind;
             _bubbleRemainingSeconds = 0;
-            _bubbleIsBreak = false;
-            _breakReminder.Snooze(5);
+            _bubblePromptKind = BubblePromptKind.None;
+
+            switch (kind)
+            {
+                case BubblePromptKind.BreakReminder:
+                    _breakReminder.Snooze(5);
+                    break;
+                case BubblePromptKind.QuickReminder:
+                    StartQuickReminder(5, _lastQuickReminderLabel);
+                    break;
+                case BubblePromptKind.PomodoroFocusDone:
+                    StartPomodoro(25, 5);
+                    break;
+                case BubblePromptKind.PomodoroBreakDone:
+                    StopFocusTimer(clearBubble: true);
+                    break;
+            }
         };
 
         _bubbleWindow.Dismissed += () =>
         {
             _bubbleRemainingSeconds = 0;
-            _bubbleIsBreak = false;
+            _bubblePromptKind = BubblePromptKind.None;
         };
     }
 
@@ -557,7 +663,9 @@ public sealed class PetRuntimeHost : IDisposable
         }
 
         PetState state = _fsm.State;
-        if (state is PetState.Idle or PetState.Sit or PetState.Sleep && _recentWindowRideBoostSec <= 0)
+        if (state is PetState.Idle or PetState.Sit or PetState.Sleep &&
+            _recentWindowRideBoostSec <= 0 &&
+            !_fsm.IsAudioVibing)
         {
             _timerPrecision.SetActive(false);
             // Idle/Sit/Sleep wake at 2x clip cadence to save power while staying smooth.
@@ -603,6 +711,25 @@ public sealed class PetRuntimeHost : IDisposable
             }
         }
 
+        FocusTimerEvent? focusEvt = _focusTimer.Tick(dt);
+        if (focusEvt is not null)
+        {
+            if (!_hiddenByFullscreen)
+            {
+                PresentFocusEvent(focusEvt);
+            }
+            else
+            {
+                _deferredFocusEvent = focusEvt;
+            }
+        }
+        else if (!_hiddenByFullscreen && _deferredFocusEvent is not null)
+        {
+            FocusTimerEvent pending = _deferredFocusEvent;
+            _deferredFocusEvent = null;
+            PresentFocusEvent(pending);
+        }
+
         if (!_hiddenByFullscreen)
         {
             WindowPlatformInfo? attachedWindowState = null;
@@ -635,7 +762,8 @@ public sealed class PetRuntimeHost : IDisposable
                 _hasLastCursorPos = false;
             }
 
-            _fsm.Step(dt, _activeMonitor, null, _windowInfos, attachedWindowState, cursorSnapshot);
+            double audioPeak = _settings.EnableAudioVibe ? _audioMeter.ReadPeakLevel() : 0.0;
+            _fsm.Step(dt, _activeMonitor, null, _windowInfos, attachedWindowState, cursorSnapshot, audioPeak);
             if (_fsm.IsRidingMovingWindow)
             {
                 _recentWindowRideBoostSec = 0.45;
@@ -653,7 +781,7 @@ public sealed class PetRuntimeHost : IDisposable
                 if (_bubbleRemainingSeconds <= 0)
                 {
                     _bubbleRemainingSeconds = 0;
-                    _bubbleIsBreak = false;
+                    _bubblePromptKind = BubblePromptKind.None;
                     _bubbleWindow.Hide();
                 }
             }
@@ -787,24 +915,108 @@ public sealed class PetRuntimeHost : IDisposable
         }
 
         string text = _dialogueEngine.PickLine(_activeCharacter.Manifest, _settings.Language, category, _settings.BreakIntervalMinutes);
-        (int anchorX, int anchorTopY) = ComputeBubbleAnchor();
-        bool dark = DwmThemeHelper.IsWindowsDarkMode();
         string doneLabel = Localizer.Get(_settings.Language, "BubbleDone");
         string snoozeLabel = Localizer.Get(_settings.Language, "BubbleSnooze");
+        ShowPromptBubble(
+            text,
+            isBreakReminder ? BubblePromptKind.BreakReminder : BubblePromptKind.None,
+            isBreakReminder ? 45.0 : 4.8,
+            doneLabel,
+            snoozeLabel);
+    }
 
+    private void PresentFocusEvent(FocusTimerEvent evt)
+    {
+        AppLanguage lang = _settings.Language;
+        _fsm.TriggerAttentionWave();
+
+        switch (evt.Kind)
+        {
+            case FocusTimerEventKind.QuickReminderDue:
+                _lastQuickReminderLabel = evt.Label;
+                string suffix = string.IsNullOrWhiteSpace(evt.Label) ? string.Empty : $": \"{evt.Label}\"";
+                string quickMsg = string.Format(
+                    System.Globalization.CultureInfo.CurrentCulture,
+                    Localizer.Get(lang, "FocusBubbleQuickDue"),
+                    evt.DurationMinutes,
+                    suffix);
+                ShowPromptBubble(
+                    quickMsg,
+                    BubblePromptKind.QuickReminder,
+                    60.0,
+                    Localizer.Get(lang, "BubbleDone"),
+                    Localizer.Get(lang, "BubbleSnooze"));
+                break;
+
+            case FocusTimerEventKind.PomodoroFocusCompleted:
+                string workDoneMsg = string.Format(
+                    System.Globalization.CultureInfo.CurrentCulture,
+                    Localizer.Get(lang, "FocusBubblePomodoroWorkDone"),
+                    evt.DurationMinutes,
+                    evt.CompletedPomodoros,
+                    5);
+                ShowPromptBubble(
+                    workDoneMsg,
+                    BubblePromptKind.PomodoroFocusDone,
+                    60.0,
+                    Localizer.Get(lang, "FocusBtnStartBreak"),
+                    Localizer.Get(lang, "FocusBtnNextWork"));
+                break;
+
+            case FocusTimerEventKind.PomodoroBreakCompleted:
+                string breakDoneMsg = string.Format(
+                    System.Globalization.CultureInfo.CurrentCulture,
+                    Localizer.Get(lang, "FocusBubblePomodoroBreakDone"),
+                    evt.DurationMinutes);
+                ShowPromptBubble(
+                    breakDoneMsg,
+                    BubblePromptKind.PomodoroBreakDone,
+                    60.0,
+                    Localizer.Get(lang, "FocusBtnNextWork"),
+                    Localizer.Get(lang, "FocusBtnStopPomodoro"));
+                break;
+        }
+
+        StateOrSettingsChanged?.Invoke();
+    }
+
+    private void ShowPromptBubble(
+        string text,
+        BubblePromptKind promptKind,
+        double durationSeconds,
+        string doneLabel = "",
+        string snoozeLabel = "")
+    {
+        if (_hiddenByFullscreen)
+        {
+            return;
+        }
+
+        bool hasButtons = promptKind != BubblePromptKind.None;
+        (int anchorX, int anchorTopY) = ComputeBubbleAnchor();
+        bool dark = DwmThemeHelper.IsWindowsDarkMode();
         _bubbleWindow.ShowMessage(
             text,
             anchorX,
             anchorTopY,
             _activeMonitor,
             dark,
-            isBreakReminder,
+            hasButtons,
             doneLabel,
             snoozeLabel,
             _settings.Opacity);
 
-        _bubbleIsBreak = isBreakReminder;
-        _bubbleRemainingSeconds = isBreakReminder ? 45.0 : 4.8;
+        _bubblePromptKind = promptKind;
+        _bubbleRemainingSeconds = durationSeconds;
+    }
+
+    private enum BubblePromptKind
+    {
+        None = 0,
+        BreakReminder = 1,
+        QuickReminder = 2,
+        PomodoroFocusDone = 3,
+        PomodoroBreakDone = 4
     }
 
     private void RebuildFrameCache()
@@ -844,6 +1056,7 @@ public sealed class PetRuntimeHost : IDisposable
         _bubbleWindow.Dispose();
         _petWindow.Dispose();
         _frameCache.Dispose();
+        _audioMeter.Dispose();
         _envMonitor.Dispose();
     }
 }

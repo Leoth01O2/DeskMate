@@ -9,7 +9,7 @@ public sealed class AppSettings
 {
     /// <summary>Settings schema version for future migrations.</summary>
     [JsonPropertyName("schemaVersion")]
-    public int SchemaVersion { get; set; } = 6;
+    public int SchemaVersion { get; set; } = 7;
 
     /// <summary>Identifier of the active character pack.</summary>
     [JsonPropertyName("activeCharacterId")]
@@ -107,6 +107,10 @@ public sealed class AppSettings
     [JsonPropertyName("enableCursorPlay")]
     public bool EnableCursorPlay { get; set; } = true;
 
+    /// <summary>Allows the pet to bounce/tilt subtly in rhythm with active system audio output.</summary>
+    [JsonPropertyName("enableAudioVibe")]
+    public bool EnableAudioVibe { get; set; } = true;
+
     /// <summary>Resolved language enum.</summary>
     [JsonIgnore]
     public AppLanguage Language => string.Equals(LanguageCode, "en", StringComparison.OrdinalIgnoreCase)
@@ -149,6 +153,12 @@ public sealed class AppSettings
         {
             EnableCursorPlay = true;
             SchemaVersion = 6;
+        }
+
+        if (SchemaVersion < 7)
+        {
+            EnableAudioVibe = true;
+            SchemaVersion = 7;
         }
 
         if (!Enum.IsDefined(MovementMode))
@@ -213,6 +223,7 @@ public sealed class AppSettings
         PerchOnWindows = PerchOnWindows,
         ActivityFrequency = ActivityFrequency,
         EnableThrowBounce = EnableThrowBounce,
-        EnableCursorPlay = EnableCursorPlay
+        EnableCursorPlay = EnableCursorPlay,
+        EnableAudioVibe = EnableAudioVibe
     };
 }

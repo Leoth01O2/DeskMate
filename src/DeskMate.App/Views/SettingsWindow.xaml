@@ -209,6 +209,7 @@
               <CheckBox x:Name="WindowPerchCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
               <CheckBox x:Name="ThrowBounceCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
               <CheckBox x:Name="CursorPlayCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
+              <CheckBox x:Name="AudioVibeCheck" Margin="0,4" Checked="OnBehaviorToggleChanged" Unchecked="OnBehaviorToggleChanged" Foreground="{DynamicResource TextPrimaryBrush}" />
             </StackPanel>
           </Border>
 
@@ -240,6 +241,27 @@
               <StackPanel Orientation="Horizontal">
                 <Button x:Name="TestBreakBtn" Style="{StaticResource PrimaryButtonStyle}" Click="OnTestBreakClicked" Margin="0,0,8,0" />
                 <Button x:Name="ResetBreakBtn" Style="{StaticResource SecondaryButtonStyle}" Click="OnResetBreakClicked" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource CardStyle}">
+            <StackPanel>
+              <TextBlock x:Name="FocusTitleText" FontWeight="SemiBold" FontSize="14.5" Margin="0,0,0,8" />
+              <TextBlock x:Name="FocusStatusText" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,10" TextWrapping="Wrap" />
+
+              <WrapPanel Margin="0,0,0,8">
+                <Button x:Name="StartPomodoroBtn" Style="{StaticResource PrimaryButtonStyle}" Click="OnStartPomodoroClicked" Margin="0,0,6,6" />
+                <Button x:Name="Quick5Btn" Tag="5" Style="{StaticResource SecondaryButtonStyle}" Click="OnQuickPresetClicked" Margin="0,0,6,6" />
+                <Button x:Name="Quick10Btn" Tag="10" Style="{StaticResource SecondaryButtonStyle}" Click="OnQuickPresetClicked" Margin="0,0,6,6" />
+                <Button x:Name="Quick15Btn" Tag="15" Style="{StaticResource SecondaryButtonStyle}" Click="OnQuickPresetClicked" Margin="0,0,6,6" />
+                <Button x:Name="Quick30Btn" Tag="30" Style="{StaticResource SecondaryButtonStyle}" Click="OnQuickPresetClicked" Margin="0,0,6,6" />
+                <Button x:Name="QuickCustomBtn" Style="{StaticResource SecondaryButtonStyle}" Click="OnQuickCustomClicked" Margin="0,0,0,6" />
+              </WrapPanel>
+
+              <StackPanel Orientation="Horizontal">
+                <Button x:Name="PauseFocusBtn" Style="{StaticResource SecondaryButtonStyle}" Click="OnPauseFocusClicked" Margin="0,0,8,0" />
+                <Button x:Name="StopFocusBtn" Style="{StaticResource SecondaryButtonStyle}" Click="OnStopFocusClicked" />
               </StackPanel>
             </StackPanel>
           </Border>

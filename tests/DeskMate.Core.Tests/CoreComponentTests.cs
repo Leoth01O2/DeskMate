@@ -49,6 +49,83 @@ public sealed class BreakReminderServiceTests
     }
 }
 
+public sealed class FocusTimerServiceTests
+{
+    [Fact]
+    public void QuickReminder_CountsDownSupportsPauseAndCompletesWithLabel()
+    {
+        FocusTimerService svc = new();
+        svc.StartQuickReminder(2, "Check team message");
+
+        FocusTimerSnapshot snap = svc.GetSnapshot();
+        Assert.True(snap.IsActive);
+        Assert.Equal(FocusTimerMode.QuickReminder, snap.Mode);
+        Assert.Equal("Check team message", snap.Label);
+        Assert.Equal(120, snap.RemainingSeconds, precision: 2);
+
+        // Pause freezes timer cleanly.
+        Assert.True(svc.TogglePause());
+        Assert.Null(svc.Tick(1.0));
+        Assert.Equal(120, svc.GetSnapshot().RemainingSeconds, precision: 2);
+
+        // Resume and tick remaining 120s -> triggers QuickReminderDue exactly once.
+        Assert.False(svc.TogglePause());
+        FocusTimerEvent? triggered = null;
+        for (int s = 0; s < 120; s++)
+        {
+            triggered ??= svc.Tick(1.0);
+        }
+
+        Assert.NotNull(triggered);
+        Assert.Equal(FocusTimerEventKind.QuickReminderDue, triggered!.Kind);
+        Assert.Equal(2, triggered.DurationMinutes);
+        Assert.Equal("Check team message", triggered.Label);
+        Assert.False(svc.GetSnapshot().IsActive);
+
+        // Snooze re-arms with retained note.
+        svc.SnoozeQuickReminder(5, "Check team message");
+        Assert.Equal(FocusTimerMode.QuickReminder, svc.Mode);
+        Assert.Equal("Check team message", svc.GetSnapshot().Label);
+        Assert.Equal(300, svc.GetSnapshot().RemainingSeconds, precision: 2);
+    }
+
+    [Fact]
+    public void Pomodoro_CompletesFocusIncrementsCounterAndTransitionsToBreak()
+    {
+        FocusTimerService svc = new();
+        svc.StartPomodoro(focusMinutes: 25, breakMinutes: 5);
+        Assert.Equal(FocusTimerMode.PomodoroFocus, svc.Mode);
+
+        FocusTimerEvent? workDone = null;
+        for (int s = 0; s < 25 * 60; s++)
+        {
+            workDone ??= svc.Tick(1.0);
+        }
+
+        Assert.NotNull(workDone);
+        Assert.Equal(FocusTimerEventKind.PomodoroFocusCompleted, workDone!.Kind);
+        Assert.Equal(1, workDone.CompletedPomodoros);
+
+        svc.StartPomodoroBreak();
+        Assert.Equal(FocusTimerMode.PomodoroBreak, svc.Mode);
+        Assert.Equal(300, svc.GetSnapshot().RemainingSeconds, precision: 2);
+
+        FocusTimerEvent? breakDone = null;
+        for (int s = 0; s < 5 * 60; s++)
+        {
+            breakDone ??= svc.Tick(1.0);
+        }
+
+        Assert.NotNull(breakDone);
+        Assert.Equal(FocusTimerEventKind.PomodoroBreakCompleted, breakDone!.Kind);
+        Assert.False(svc.GetSnapshot().IsActive);
+
+        svc.StartPomodoro();
+        svc.Stop();
+        Assert.Equal(FocusTimerMode.None, svc.Mode);
+    }
+}
+
 public sealed class AnimationAndDialogueTests
 {
     [Fact]
@@ -127,12 +204,13 @@ public sealed class PackValidationAndSettingsTests
             // Schema v1/v2 settings migrate smoothly to 60 FPS and always-on-top defaults (HideOnFullscreen = false).
             File.WriteAllText(settingsPath, "{\"schemaVersion\":1,\"maxFps\":30,\"hideOnFullscreen\":true}");
             AppSettings migrated = store.Load();
-            Assert.Equal(6, migrated.SchemaVersion);
+            Assert.Equal(7, migrated.SchemaVersion);
             Assert.Equal(60, migrated.MaxFps);
             Assert.False(migrated.HideOnFullscreen);
             Assert.Equal(ActivityFrequency.Balanced, migrated.ActivityFrequency);
             Assert.True(migrated.EnableThrowBounce);
             Assert.True(migrated.EnableCursorPlay);
+            Assert.True(migrated.EnableAudioVibe);
         }
         finally
         {
