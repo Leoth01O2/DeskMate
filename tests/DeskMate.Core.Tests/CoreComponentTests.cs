@@ -204,13 +204,18 @@ public sealed class PackValidationAndSettingsTests
             // Schema v1/v2 settings migrate smoothly to 60 FPS and always-on-top defaults (HideOnFullscreen = false).
             File.WriteAllText(settingsPath, "{\"schemaVersion\":1,\"maxFps\":30,\"hideOnFullscreen\":true}");
             AppSettings migrated = store.Load();
-            Assert.Equal(7, migrated.SchemaVersion);
+            Assert.Equal(8, migrated.SchemaVersion);
             Assert.Equal(60, migrated.MaxFps);
             Assert.False(migrated.HideOnFullscreen);
             Assert.Equal(ActivityFrequency.Balanced, migrated.ActivityFrequency);
             Assert.True(migrated.EnableThrowBounce);
             Assert.True(migrated.EnableCursorPlay);
             Assert.True(migrated.EnableAudioVibe);
+            Assert.Empty(migrated.SquadCharacterIds);
+
+            migrated.SquadCharacterIds = ["a", "b", "c", "d", "e"];
+            migrated.Normalize();
+            Assert.Equal(AppSettings.MaxTotalPets - 1, migrated.SquadCharacterIds.Count);
         }
         finally
         {

@@ -53,6 +53,7 @@ public partial class SettingsWindow : Window
         SyncControlsFromSettings();
         ApplyLocalization();
         _previewCache.Clear();
+        RebuildSquadBar();
         RebuildCharacterCards();
         RefreshDiagnostics();
         SelectTab(0);
@@ -76,6 +77,7 @@ public partial class SettingsWindow : Window
         SyncControlsFromSettings();
         ApplyLocalization();
         _previewCache.Clear();
+        RebuildSquadBar();
         RebuildCharacterCards();
         RefreshDiagnostics();
     }
@@ -243,13 +245,70 @@ public partial class SettingsWindow : Window
         DiagWarningsTitle.Text = Localizer.Get(lang, "DiagWarnings");
         OpenLogsBtn.Content = Localizer.Get(lang, "BtnOpenLogs");
         DiagSummonBtn.Content = Localizer.Get(lang, "BtnSummonNow");
+        SquadClearBtn.Content = Localizer.Get(lang, "BtnSquadClear");
     }
+
+    private void RebuildSquadBar()
+    {
+        AppLanguage lang = _host.Settings.Language;
+        IReadOnlyList<SquadMemberSnapshot> squad = _host.GetSquadMembers();
+
+        SquadBarTitleText.Text = string.Format(
+            System.Globalization.CultureInfo.CurrentCulture,
+            Localizer.Get(lang, "SquadBarTitle"),
+            squad.Count,
+            AppSettings.MaxTotalPets);
+        SquadClearBtn.IsEnabled = squad.Count > 1;
+        SquadClearBtn.Visibility = squad.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+
+        SquadChipsPanel.Children.Clear();
+        foreach (SquadMemberSnapshot member in squad)
+        {
+            if (member.IsPrimary)
+            {
+                Border primaryBadge = new()
+                {
+                    Background = (System.Windows.Media.Brush)FindResource("AccentSoftBrush"),
+                    BorderBrush = (System.Windows.Media.Brush)FindResource("AccentBrush"),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(14),
+                    Padding = new Thickness(10, 4, 10, 4),
+                    Margin = new Thickness(0, 0, 6, 4),
+                    Child = new TextBlock
+                    {
+                        Text = $"★ #1 {member.CharacterName} ({Localizer.Get(lang, "SquadPrimaryTag")})",
+                        FontSize = 12,
+                        FontWeight = FontWeights.SemiBold,
+                        Foreground = (System.Windows.Media.Brush)FindResource("TextPrimaryBrush")
+                    }
+                };
+                SquadChipsPanel.Children.Add(primaryBadge);
+            }
+            else
+            {
+                int slot = member.SlotIndex;
+                System.Windows.Controls.Button removeChip = new()
+                {
+                    Content = $"#{slot + 1} {member.CharacterName}  ×",
+                    Style = (Style)FindResource("SecondaryButtonStyle"),
+                    Padding = new Thickness(10, 4, 10, 4),
+                    Margin = new Thickness(0, 0, 6, 4),
+                    FontSize = 12
+                };
+                removeChip.Click += (_, _) => _host.RemoveSquadPet(slot);
+                SquadChipsPanel.Children.Add(removeChip);
+            }
+        }
+    }
+
+    private void OnSquadClearClicked(object sender, RoutedEventArgs e) => _host.ClearExtraSquadPets();
 
     private void RebuildCharacterCards()
     {
         CharactersListPanel.Children.Clear();
         AppLanguage lang = _host.Settings.Language;
         string activeId = _host.ActiveCharacter.Manifest.Id;
+        bool canSpawnExtra = _host.GetSquadMembers().Count < AppSettings.MaxTotalPets;
 
         foreach (CharacterPackDescriptor pack in _host.Characters)
         {
@@ -348,6 +407,17 @@ public partial class SettingsWindow : Window
             actionBtn.Click += (_, _) => _host.SelectCharacter(id);
             btnCol.Children.Add(actionBtn);
 
+            System.Windows.Controls.Button spawnBtn = new()
+            {
+                Content = Localizer.Get(lang, "BtnSpawnExtra"),
+                Style = (Style)FindResource("SecondaryButtonStyle"),
+                IsEnabled = canSpawnExtra,
+                Margin = new Thickness(0, 5, 0, 0),
+                MinWidth = 116
+            };
+            spawnBtn.Click += (_, _) => _host.AddSquadPet(id);
+            btnCol.Children.Add(spawnBtn);
+
             StackPanel subActions = new()
             {
                 Orientation = System.Windows.Controls.Orientation.Horizontal,
@@ -429,7 +499,9 @@ public partial class SettingsWindow : Window
         DiagRamValue.Text = $"{snap.WorkingSetMb:F1} MB";
         DiagCpuValue.Text = $"{snap.CpuPercent:F2}% ({_host.MeasuredPresentFps} present FPS)";
         DiagGdiValue.Text = snap.GdiHandles.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        DiagStateValue.Text = $"{snap.ActiveState} ({snap.ActiveClipKey}) @ ({snap.PositionX:F0}, {snap.PositionY:F0})";
+        DiagStateValue.Text = snap.ActivePetCount > 1
+            ? $"{snap.ActiveState} ({snap.ActiveClipKey}) @ ({snap.PositionX:F0}, {snap.PositionY:F0}) • {snap.ActivePetCount} pets"
+            : $"{snap.ActiveState} ({snap.ActiveClipKey}) @ ({snap.PositionX:F0}, {snap.PositionY:F0})";
         DiagDpiValue.Text = $"{snap.MonitorName} • {(int)Math.Round(snap.DpiScale * 100)}% DPI" + (snap.IsHiddenByFullscreen ? " [Fullscreen Hidden]" : string.Empty);
 
         TimeSpan remaining = TimeSpan.FromSeconds(snap.SecondsUntilBreak);

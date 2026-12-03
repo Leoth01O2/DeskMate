@@ -104,6 +104,60 @@ public sealed class TrayIconController : IDisposable
         }
         _menu.Items.Add(charMenu);
 
+        IReadOnlyList<SquadMemberSnapshot> squad = _host.GetSquadMembers();
+        string squadTitle = squad.Count > 1
+            ? $"{Localizer.Get(lang, "TraySquadMenu")} ({squad.Count}/{AppSettings.MaxTotalPets})"
+            : Localizer.Get(lang, "TraySquadMenu");
+        Forms.ToolStripMenuItem squadMenu = new(squadTitle)
+        {
+            Checked = squad.Count > 1
+        };
+
+        Forms.ToolStripMenuItem addCompanionMenu = new(
+            squad.Count >= AppSettings.MaxTotalPets
+                ? Localizer.Get(lang, "TraySquadMaxReached")
+                : Localizer.Get(lang, "TraySquadAdd"))
+        {
+            Enabled = squad.Count < AppSettings.MaxTotalPets
+        };
+        foreach (CharacterPackDescriptor pack in _host.Characters)
+        {
+            Forms.ToolStripMenuItem spawnItem = new(pack.Manifest.Name);
+            string spawnId = pack.Manifest.Id;
+            spawnItem.Click += (_, _) => _host.AddSquadPet(spawnId);
+            addCompanionMenu.DropDownItems.Add(spawnItem);
+        }
+        squadMenu.DropDownItems.Add(addCompanionMenu);
+
+        if (squad.Count > 1)
+        {
+            squadMenu.DropDownItems.Add(new Forms.ToolStripSeparator());
+            foreach (SquadMemberSnapshot member in squad)
+            {
+                if (member.IsPrimary)
+                {
+                    continue;
+                }
+
+                string dismissLabel = string.Format(
+                    System.Globalization.CultureInfo.CurrentCulture,
+                    Localizer.Get(lang, "TraySquadRemoveItem"),
+                    member.SlotIndex + 1,
+                    member.CharacterName);
+                Forms.ToolStripMenuItem removeItem = new(dismissLabel);
+                int slot = member.SlotIndex;
+                removeItem.Click += (_, _) => _host.RemoveSquadPet(slot);
+                squadMenu.DropDownItems.Add(removeItem);
+            }
+
+            squadMenu.DropDownItems.Add(new Forms.ToolStripSeparator());
+            Forms.ToolStripMenuItem clearExtras = new(Localizer.Get(lang, "TraySquadClearExtras"));
+            clearExtras.Click += (_, _) => _host.ClearExtraSquadPets();
+            squadMenu.DropDownItems.Add(clearExtras);
+        }
+
+        _menu.Items.Add(squadMenu);
+
         Forms.ToolStripMenuItem modeFree = new(Localizer.Get(lang, "TrayModeFree"))
         {
             Checked = settings.MovementMode == MovementMode.FreeRoam

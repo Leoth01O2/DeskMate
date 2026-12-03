@@ -58,6 +58,23 @@ public sealed class CharacterEditorSmokeTests
                 using WindowsAudioMeter audioMeter = new();
                 double peak = audioMeter.ReadPeakLevel();
                 Assert.InRange(peak, 0.0, 1.0);
+
+                // Multi-Pet Squad smoke verification: spawn up to 3, render Settings squad chips, remove cleanly back to 1.
+                Assert.True(host.AddSquadPet("shadow-stickman"));
+                Assert.True(host.AddSquadPet("byte-bot"));
+                Assert.Equal(3, host.GetSquadMembers().Count);
+
+                SettingsWindow squadSettings = new(host);
+                squadSettings.Measure(new System.Windows.Size(820, 610));
+                squadSettings.Arrange(new System.Windows.Rect(0, 0, 820, 610));
+                squadSettings.UpdateLayout();
+                Assert.Equal(3, squadSettings.SquadChipsPanel.Children.Count);
+                squadSettings.Close();
+
+                Assert.True(host.RemoveSquadPet(1));
+                Assert.Equal(2, host.GetSquadMembers().Count);
+                host.ClearExtraSquadPets();
+                Assert.Single(host.GetSquadMembers());
             }
             catch (Exception ex)
             {

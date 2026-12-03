@@ -122,6 +122,15 @@ public sealed class PetStateMachine
     /// <summary>Bottom-center Y coordinate in physical screen pixels.</summary>
     public double BottomCenterY => _y;
 
+    /// <summary>Current horizontal velocity in physical pixels per second.</summary>
+    public double VelocityX => _vx;
+
+    /// <summary>Current vertical velocity in physical pixels per second.</summary>
+    public double VelocityY => _vy;
+
+    /// <summary>Whether the active character manifest defines at least one special animation clip.</summary>
+    public bool SupportsSpecialClips => HasSpecialClips;
+
     /// <summary>Target playback cadence of the current animation clip.</summary>
     public double TargetClipFps => _animation.CurrentFps;
 
@@ -161,10 +170,108 @@ public sealed class PetStateMachine
     {
         _vx = 0;
         _vy = 0;
+        _rotationRad = 0;
+        _angularVelRad = 0;
+        _attachedWindowHwnd = nint.Zero;
         _x = monitor.WorkArea.Left + (monitor.WorkArea.Width * 0.5);
         _y = monitor.WorkArea.Bottom;
         EnterState(PetState.Happy, forceRestart: true);
         PositionCommitted?.Invoke(_x, _y);
+    }
+
+    /// <summary>Places a pet cleanly at a chosen coordinate without persisting primary position.</summary>
+    public void PlaceAt(double physicalX, double physicalY, bool facingRight, MonitorDescriptor monitor)
+    {
+        _vx = 0;
+        _vy = 0;
+        _rotationRad = 0;
+        _angularVelRad = 0;
+        _attachedWindowHwnd = nint.Zero;
+        FacingRight = facingRight;
+        _x = physicalX;
+        _y = physicalY;
+        EnsureInsideMonitor(monitor);
+        EnterState(PetState.Idle, forceRestart: true);
+    }
+
+    /// <summary>Returns approximate collision extents in physical pixels at the given DPI.</summary>
+    public (double HalfWidth, double Height) GetCollisionExtents(double dpiScale)
+    {
+        double dpi = Math.Max(0.5, dpiScale);
+        return (GetScaledHalfWidth(dpi), _manifest.FrameHeight * _settings.Scale * dpi);
+    }
+
+    /// <summary>Applies an elastic collision knockback impulse from another pet in the squad.</summary>
+    public void ApplyCompanionKnockback(double impulseVx, double impulseVy, MonitorDescriptor monitor, bool allowLaunchFall, bool emitBubble)
+    {
+        if (State == PetState.Drag)
+        {
+            return;
+        }
+
+        double dpi = Math.Max(0.5, monitor.DpiScale);
+        _chasingCursor = false;
+
+        if (allowLaunchFall && _settings.MovementMode == MovementMode.FreeRoam && _settings.EnableGravity)
+        {
+            _attachedWindowHwnd = nint.Zero;
+            _vx = Math.Clamp(impulseVx, -MaxThrowSpeedDipPerSec, MaxThrowSpeedDipPerSec);
+            _vy = Math.Clamp(impulseVy, -MaxThrowSpeedDipPerSec, -240.0 * dpi);
+            FacingRight = _vx < 0;
+            _angularVelRad = (Math.Abs(_vx) > 20.0 ? Math.Sign(_vx) : 1.0) * Math.Clamp(Hypot(_vx, _vy) / (210.0 * dpi), 3.0, 14.0);
+            _isSlidingOnSurface = false;
+            EnterState(PetState.Fall, forceRestart: true);
+        }
+        else
+        {
+            FacingRight = impulseVx < 0;
+            EnterState(PetState.Surprised, forceRestart: true);
+        }
+
+        if (emitBubble && _impactDialogueCooldown <= 0)
+        {
+            _impactDialogueCooldown = 2.8;
+            InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.Click));
+        }
+    }
+
+    /// <summary>Deflects mid-air or sliding velocity cleanly after colliding with another pet.</summary>
+    public void DeflectVelocityAfterHit(double newVx, double newVy, MonitorDescriptor monitor)
+    {
+        if (State == PetState.Drag)
+        {
+            return;
+        }
+
+        double dpi = Math.Max(0.5, monitor.DpiScale);
+        _vx = Math.Clamp(newVx, -MaxThrowSpeedDipPerSec, MaxThrowSpeedDipPerSec);
+        _vy = Math.Clamp(newVy, -MaxThrowSpeedDipPerSec, MaxThrowSpeedDipPerSec);
+        if (State == PetState.Fall)
+        {
+            _angularVelRad = (Math.Abs(_vx) > 20.0 ? Math.Sign(_vx) : 1.0) * Math.Clamp(Hypot(_vx, _vy) / (220.0 * dpi), 2.5, 16.0);
+        }
+    }
+
+    /// <summary>Stops horizontal walk gently to face and greet a passing companion pet.</summary>
+    public void TriggerCompanionGreeting(double otherX, bool playSpecial, bool emitGreetBubble)
+    {
+        if (State is PetState.Drag or PetState.Fall or PetState.Climb)
+        {
+            return;
+        }
+
+        _vx = 0;
+        _chasingCursor = false;
+        FacingRight = otherX >= _x;
+        PetState greetingState = playSpecial && HasSpecialClips
+            ? PetState.Action
+            : (_manifest.Animations.ContainsKey("wave") ? PetState.Wave : PetState.Happy);
+        EnterState(greetingState, forceRestart: true);
+
+        if (emitGreetBubble)
+        {
+            InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.Greet));
+        }
     }
 
     /// <summary>Advances physics, AI transitions, and frame playback.</summary>

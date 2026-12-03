@@ -555,4 +555,61 @@ public sealed class PetStateMachineTests
         Assert.Equal(groundedY, disabledPose.BottomCenterY);
         Assert.Equal(0.0, disabledPose.RotationRadians);
     }
+
+    [Fact]
+    public void MultiPetSquad_ThrowCollisionKnocksCompanion_AndCrossingPathsTriggersGreeting()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new() { MovementMode = MovementMode.FreeRoam, EnableGravity = true, EnableThrowBounce = true };
+        PetStateMachine thrownPet = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource { FixedDouble = 0.25 });
+        PetStateMachine standingPet = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource { FixedDouble = 0.25 });
+        PetSquadCoordinator squad = new(new FakeRandomSource { FixedDouble = 0.25 });
+
+        thrownPet.PlaceAt(550, monitor.WorkArea.Bottom - 25, facingRight: true, monitor);
+        standingPet.PlaceAt(745, monitor.WorkArea.Bottom, facingRight: false, monitor);
+
+        // Throw pet A briskly from the left into standing pet B's collision hitbox.
+        thrownPet.StartDrag(550, monitor.WorkArea.Bottom - 25);
+        thrownPet.UpdateDrag(578, monitor.WorkArea.Bottom - 30, 0.015);
+        thrownPet.UpdateDrag(608, monitor.WorkArea.Bottom - 35, 0.015);
+        thrownPet.UpdateDrag(640, monitor.WorkArea.Bottom - 35, 0.015);
+        thrownPet.EndDrag(monitor, []);
+
+        bool knocked = false;
+        for (int i = 0; i < 20; i++)
+        {
+            thrownPet.Step(0.02, monitor);
+            standingPet.Step(0.02, monitor);
+            squad.Update(0.02, [thrownPet, standingPet], monitor, settings);
+            if (standingPet.State == PetState.Fall && standingPet.VelocityX > 0)
+            {
+                knocked = true;
+                break;
+            }
+        }
+
+        Assert.True(knocked);
+
+        // Next place both on taskbar approaching each other to trigger a friendly greeting encounter.
+        squad.Reset();
+        thrownPet.PlaceAt(260, monitor.WorkArea.Bottom, facingRight: true, monitor);
+        standingPet.PlaceAt(800, monitor.WorkArea.Bottom, facingRight: false, monitor);
+
+        for (int i = 0; i < 160 && thrownPet.State != PetState.Walk; i++)
+        {
+            thrownPet.Step(0.05, monitor);
+        }
+
+        Assert.Equal(PetState.Walk, thrownPet.State);
+
+        // Position companion right ahead of the walking pet and evaluate social encounter.
+        double dirSign = thrownPet.FacingRight ? 1.0 : -1.0;
+        standingPet.PlaceAt(thrownPet.BottomCenterX + (dirSign * 36.0), monitor.WorkArea.Bottom, facingRight: !thrownPet.FacingRight, monitor);
+        squad.Update(0.02, [thrownPet, standingPet], monitor, settings);
+
+        Assert.True(thrownPet.State is PetState.Wave or PetState.Action or PetState.Happy);
+        Assert.True(standingPet.State is PetState.Wave or PetState.Action or PetState.Happy);
+        Assert.Equal(thrownPet.BottomCenterX < standingPet.BottomCenterX, thrownPet.FacingRight);
+        Assert.Equal(standingPet.BottomCenterX < thrownPet.BottomCenterX, standingPet.FacingRight);
+    }
 }

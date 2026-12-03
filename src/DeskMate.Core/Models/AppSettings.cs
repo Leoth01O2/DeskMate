@@ -7,9 +7,12 @@ namespace DeskMate.Core.Models;
 /// </summary>
 public sealed class AppSettings
 {
+    /// <summary>Maximum number of desktop pets active simultaneously (1 primary + 3 extra squad pets).</summary>
+    public const int MaxTotalPets = 4;
+
     /// <summary>Settings schema version for future migrations.</summary>
     [JsonPropertyName("schemaVersion")]
-    public int SchemaVersion { get; set; } = 7;
+    public int SchemaVersion { get; set; } = 8;
 
     /// <summary>Identifier of the active character pack.</summary>
     [JsonPropertyName("activeCharacterId")]
@@ -111,6 +114,10 @@ public sealed class AppSettings
     [JsonPropertyName("enableAudioVibe")]
     public bool EnableAudioVibe { get; set; } = true;
 
+    /// <summary>Extra companion character IDs rendered concurrently alongside the primary character (max 3).</summary>
+    [JsonPropertyName("squadCharacterIds")]
+    public List<string> SquadCharacterIds { get; set; } = [];
+
     /// <summary>Resolved language enum.</summary>
     [JsonIgnore]
     public AppLanguage Language => string.Equals(LanguageCode, "en", StringComparison.OrdinalIgnoreCase)
@@ -160,6 +167,18 @@ public sealed class AppSettings
             EnableAudioVibe = true;
             SchemaVersion = 7;
         }
+
+        if (SchemaVersion < 8)
+        {
+            SquadCharacterIds ??= [];
+            SchemaVersion = 8;
+        }
+
+        SquadCharacterIds = (SquadCharacterIds ?? [])
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id.Trim())
+            .Take(MaxTotalPets - 1)
+            .ToList();
 
         if (!Enum.IsDefined(MovementMode))
         {
@@ -224,6 +243,7 @@ public sealed class AppSettings
         ActivityFrequency = ActivityFrequency,
         EnableThrowBounce = EnableThrowBounce,
         EnableCursorPlay = EnableCursorPlay,
-        EnableAudioVibe = EnableAudioVibe
+        EnableAudioVibe = EnableAudioVibe,
+        SquadCharacterIds = [.. SquadCharacterIds]
     };
 }

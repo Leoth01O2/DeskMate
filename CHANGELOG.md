@@ -2,6 +2,14 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.9.0] - 2026-12-04
+
+### Added
+- **Multi-Pet Squad (`PetAgentInstance` & `PetSquadCoordinator`):**
+  - Refactored `PetRuntimeHost` to manage a primary companion plus up to 3 extra companions (`AppSettings.MaxTotalPets = 4`, persisted via `SquadCharacterIds` in `SchemaVersion = 8`) driven by a single shared adaptive simulation loop, shared OS display/cursor polling, shared `WindowsAudioMeter`, and a shared `(CharacterId, Scale, DPI)` `SpriteFrameCache` pool so duplicate characters share memory instead of multiplying RAM.
+  - Added elastic physical collisions (`PetSquadCoordinator`): throwing one pet into another deflects the throw and knocks the struck companion spinning into mid-air (`ApplyCompanionKnockback`), plus friendly crossing-path face-to-face wave/special greetings when strolling past one another on the taskbar or window tops.
+  - Added a live **Active Squad** bar and per-card **`+ Spawn Extra`** buttons in `SettingsWindow`, plus a **`Pet Squad (Multi-Pet)`** submenu in `TrayIconController` (`+ Spawn Another Pet`, individual slot dismiss, and `Keep 1 Primary Pet Only`).
+
 ## [1.8.0] - 2026-12-04
 
 ### Added
