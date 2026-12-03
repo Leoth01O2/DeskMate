@@ -180,6 +180,7 @@ public partial class SettingsWindow : Window
         CharsHeaderText.Text = Localizer.Get(lang, "CharsHeader");
         CharsDescText.Text = Localizer.Get(lang, "CharsDesc");
         CreateCharacterBtn.Content = Localizer.Get(lang, "BtnCreateCharacter");
+        ImportZipBtn.Content = Localizer.Get(lang, "BtnImportZip");
         OpenCharsFolderBtn.Content = Localizer.Get(lang, "BtnOpenCharsFolder");
         ReloadPacksBtn.Content = Localizer.Get(lang, "BtnReloadPacks");
 
@@ -339,11 +340,21 @@ public partial class SettingsWindow : Window
                 Margin = new Thickness(0, 6, 0, 0)
             };
 
+            System.Windows.Controls.Button exportBtn = new()
+            {
+                Content = Localizer.Get(lang, "BtnExportZip"),
+                Style = (Style)FindResource("SecondaryButtonStyle"),
+                Margin = new Thickness(0, 0, 4, 0),
+                MinWidth = 62
+            };
+            exportBtn.Click += (_, _) => ExportCharacterZip(pack);
+            subActions.Children.Add(exportBtn);
+
             System.Windows.Controls.Button editBtn = new()
             {
                 Content = Localizer.Get(lang, "BtnEditCharacter"),
                 Style = (Style)FindResource("SecondaryButtonStyle"),
-                MinWidth = _host.IsUserCharacterPack(pack) ? 56 : 116
+                MinWidth = 48
             };
             editBtn.Click += (_, _) => OpenCharacterEditor(pack);
             subActions.Children.Add(editBtn);
@@ -355,7 +366,7 @@ public partial class SettingsWindow : Window
                     Content = Localizer.Get(lang, "BtnDeleteCharacter"),
                     Style = (Style)FindResource("SecondaryButtonStyle"),
                     Margin = new Thickness(4, 0, 0, 0),
-                    MinWidth = 56
+                    MinWidth = 48
                 };
                 deleteBtn.Click += (_, _) => ConfirmDeleteCustomCharacter(pack);
                 subActions.Children.Add(deleteBtn);
@@ -446,6 +457,79 @@ public partial class SettingsWindow : Window
     }
 
     private void OnCreateCharacterClicked(object sender, RoutedEventArgs e) => OpenCharacterEditor(null);
+
+    private void OnImportZipClicked(object sender, RoutedEventArgs e)
+    {
+        AppLanguage lang = _host.Settings.Language;
+        Microsoft.Win32.OpenFileDialog dlg = new()
+        {
+            Title = Localizer.Get(lang, "BtnImportZip"),
+            Filter = "DeskMate Character Pack (*.zip)|*.zip"
+        };
+
+        if (dlg.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            DeskMate.Core.Validation.ValidationResult result = _host.ImportCharacterPackZip(dlg.FileName, selectAfterImport: true);
+            if (!result.IsValid || result.Descriptor is null)
+            {
+                string msg = string.Format(
+                    System.Globalization.CultureInfo.CurrentCulture,
+                    Localizer.Get(lang, "ImportZipFailed"),
+                    string.Join(Environment.NewLine, result.Errors));
+                System.Windows.MessageBox.Show(this, msg, "DeskMate", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            _previewCache.Clear();
+            RebuildCharacterCards();
+            RefreshDiagnostics();
+            string okMsg = string.Format(
+                System.Globalization.CultureInfo.CurrentCulture,
+                Localizer.Get(lang, "ImportZipSuccess"),
+                result.Descriptor.Manifest.Name);
+            System.Windows.MessageBox.Show(this, okMsg, "DeskMate", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show(this, ex.Message, "DeskMate", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void ExportCharacterZip(CharacterPackDescriptor pack)
+    {
+        AppLanguage lang = _host.Settings.Language;
+        Microsoft.Win32.SaveFileDialog dlg = new()
+        {
+            Title = Localizer.Get(lang, "BtnExportZip"),
+            FileName = $"{pack.Manifest.Id}.deskmate.zip",
+            DefaultExt = ".zip",
+            Filter = "DeskMate Character Pack (*.zip)|*.zip"
+        };
+
+        if (dlg.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        try
+        {
+            _host.ExportCharacterPackZip(pack, dlg.FileName);
+            string okMsg = string.Format(
+                System.Globalization.CultureInfo.CurrentCulture,
+                Localizer.Get(lang, "ExportZipSuccess"),
+                dlg.FileName);
+            System.Windows.MessageBox.Show(this, okMsg, "DeskMate", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            System.Windows.MessageBox.Show(this, ex.Message, "DeskMate", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
 
     private void OpenCharacterEditor(CharacterPackDescriptor? pack)
     {

@@ -42,6 +42,10 @@ public sealed class CharacterEditorSmokeTests
                 editEditor.Arrange(new System.Windows.Rect(0, 0, 960, 700));
                 editEditor.UpdateLayout();
                 Assert.Equal(3, editEditor.SpecialSlotsHost.Children.Count);
+                Assert.InRange(editEditor.AnchorYSlider.Value, 0.70, 1.00);
+                editEditor.AnchorYSlider.Value = 0.82;
+                editEditor.UpdateAnchorFloorLineVisual();
+                Assert.True(editEditor.PreviewFloorLine.Margin.Top < 145);
                 editEditor.Close();
             }
             catch (Exception ex)

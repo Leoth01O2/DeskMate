@@ -1,5 +1,6 @@
 using System.Drawing.Imaging;
 using System.IO;
+using System.IO.Compression;
 using DeskMate.Core.Models;
 using DeskMate.Core.Services;
 using DeskMate.Core.Validation;
@@ -182,6 +183,60 @@ public sealed class CharacterImporterAndWriterTests
         int cornerAlpha = ptr[3];
         Assert.True(centerAlpha >= 240);
         Assert.Equal(0, cornerAlpha);
+    }
+
+    [Fact]
+    public void ExportAndImportZip_PreservesAnchorAndBlocksZipSlip()
+    {
+        string sourceRoot = CreateTempDir();
+        string destRoot = CreateTempDir();
+        string zipPath = Path.Combine(sourceRoot, "custom-anchor.deskmate.zip");
+        string evilZip = Path.Combine(sourceRoot, "evil-slip.zip");
+        try
+        {
+            CustomCharacterPackRequest req = new()
+            {
+                Id = "zip-hero",
+                Name = "Zip Hero",
+                AnchorY = 0.865
+            };
+            req.Clips["idle"] = CreateSolidClip(2, Color.Teal, allowFlipX: true);
+            ValidationResult created = CustomCharacterPackWriter.SavePack(sourceRoot, req);
+            foreach (ImportedAnimationClip clip in req.Clips.Values) clip.Dispose();
+
+            Assert.True(created.IsValid);
+            Assert.NotNull(created.Descriptor);
+            CustomCharacterPackWriter.ExportPackToZip(created.Descriptor!, zipPath);
+            Assert.True(File.Exists(zipPath));
+
+            ValidationResult firstImport = CustomCharacterPackWriter.ImportPackFromZip(destRoot, zipPath);
+            Assert.True(firstImport.IsValid, string.Join("; ", firstImport.Errors));
+            Assert.Equal("zip-hero", firstImport.Descriptor!.Manifest.Id);
+            Assert.Equal(0.865, firstImport.Descriptor.Manifest.Anchor.Y, precision: 3);
+
+            // Duplicate import generates non-colliding ID automatically.
+            ValidationResult duplicateImport = CustomCharacterPackWriter.ImportPackFromZip(destRoot, zipPath);
+            Assert.True(duplicateImport.IsValid);
+            Assert.Equal("zip-hero-2", duplicateImport.Descriptor!.Manifest.Id);
+
+            // Crafted Zip-Slip archive must be rejected safely without extracting outside staging.
+            using (FileStream fs = new(evilZip, FileMode.CreateNew))
+            using (ZipArchive arch = new(fs, ZipArchiveMode.Create))
+            {
+                ZipArchiveEntry entry = arch.CreateEntry("../../pwned.txt");
+                using StreamWriter sw = new(entry.Open());
+                sw.Write("malicious");
+            }
+
+            ValidationResult blocked = CustomCharacterPackWriter.ImportPackFromZip(destRoot, evilZip);
+            Assert.False(blocked.IsValid);
+            Assert.Contains(blocked.Errors, e => e.Contains("unsafe", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            Directory.Delete(sourceRoot, recursive: true);
+            Directory.Delete(destRoot, recursive: true);
+        }
     }
 
     private static ImportedAnimationClip CreateSolidClip(int frames, Color color, bool allowFlipX)

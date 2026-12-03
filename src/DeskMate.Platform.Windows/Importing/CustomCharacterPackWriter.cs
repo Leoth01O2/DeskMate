@@ -1,6 +1,7 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -273,6 +274,278 @@ public static partial class CustomCharacterPackWriter
 
         Directory.Delete(targetDir, recursive: true);
         return true;
+    }
+
+    /// <summary>
+    /// Exports a validated character pack (`character.json`, `preview.png`, and referenced sheets) into a `.zip` bundle.
+    /// </summary>
+    public static void ExportPackToZip(CharacterPackDescriptor pack, string destinationZipPath)
+    {
+        ArgumentNullException.ThrowIfNull(pack);
+        if (string.IsNullOrWhiteSpace(destinationZipPath))
+        {
+            throw new ArgumentException("Destination zip path is required.", nameof(destinationZipPath));
+        }
+
+        string fullPackRoot = Path.GetFullPath(pack.RootDirectory);
+        string fullDest = Path.GetFullPath(destinationZipPath);
+        string? destParent = Path.GetDirectoryName(fullDest);
+        if (!string.IsNullOrWhiteSpace(destParent))
+        {
+            Directory.CreateDirectory(destParent);
+        }
+
+        string tempZip = fullDest + ".tmp";
+        if (File.Exists(tempZip))
+        {
+            File.Delete(tempZip);
+        }
+
+        try
+        {
+            using (FileStream fs = new(tempZip, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (ZipArchive archive = new(fs, ZipArchiveMode.Create))
+            {
+                string manifestPath = Path.Combine(fullPackRoot, "character.json");
+                if (File.Exists(manifestPath))
+                {
+                    archive.CreateEntryFromFile(manifestPath, "character.json", CompressionLevel.Optimal);
+                }
+
+                HashSet<string> addedRelPaths = new(StringComparer.OrdinalIgnoreCase) { "character.json" };
+
+                if (!string.IsNullOrWhiteSpace(pack.Manifest.Preview) &&
+                    CharacterPackValidator.TryResolveConfinedPath(fullPackRoot, pack.Manifest.Preview, out string previewFull) &&
+                    File.Exists(previewFull))
+                {
+                    string entryName = pack.Manifest.Preview.Replace('\\', '/').TrimStart('/');
+                    if (addedRelPaths.Add(entryName))
+                    {
+                        archive.CreateEntryFromFile(previewFull, entryName, CompressionLevel.Optimal);
+                    }
+                }
+
+                foreach (AnimationClipDefinition clip in pack.Manifest.Animations.Values)
+                {
+                    if (CharacterPackValidator.TryResolveConfinedPath(fullPackRoot, clip.Sheet, out string sheetFull) &&
+                        File.Exists(sheetFull))
+                    {
+                        string entryName = clip.Sheet.Replace('\\', '/').TrimStart('/');
+                        if (addedRelPaths.Add(entryName))
+                        {
+                            archive.CreateEntryFromFile(sheetFull, entryName, CompressionLevel.Optimal);
+                        }
+                    }
+                }
+            }
+
+            File.Move(tempZip, fullDest, overwrite: true);
+        }
+        catch
+        {
+            if (File.Exists(tempZip))
+            {
+                File.Delete(tempZip);
+            }
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Safely extracts, validates, and imports a `.zip` character pack into <paramref name="userCharactersDirectory"/>.
+    /// Enforces Zip-Slip confinement and archive size bounds before persisting.
+    /// </summary>
+    public static ValidationResult ImportPackFromZip(
+        string userCharactersDirectory,
+        string zipFilePath,
+        bool overwriteExisting = false)
+    {
+        const int maxArchiveEntries = 64;
+        const long maxTotalUncompressedBytes = 32L * 1024 * 1024;
+
+        if (string.IsNullOrWhiteSpace(userCharactersDirectory))
+        {
+            throw new ArgumentException("User characters directory is required.", nameof(userCharactersDirectory));
+        }
+
+        if (string.IsNullOrWhiteSpace(zipFilePath) || !File.Exists(zipFilePath))
+        {
+            return new ValidationResult(false, ["Zip archive was not found."], null);
+        }
+
+        string tempStage = Path.Combine(Path.GetTempPath(), "DeskMateZipImport_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempStage);
+
+        try
+        {
+            string fullStageRoot = Path.GetFullPath(tempStage);
+            using (ZipArchive archive = ZipFile.OpenRead(zipFilePath))
+            {
+                if (archive.Entries.Count == 0 || archive.Entries.Count > maxArchiveEntries)
+                {
+                    return new ValidationResult(false, [$"Zip archive must contain between 1 and {maxArchiveEntries} entries."], null);
+                }
+
+                long totalUncompressed = 0;
+                long totalCopiedBytes = 0;
+                foreach (ZipArchiveEntry entry in archive.Entries)
+                {
+                    if (string.IsNullOrEmpty(entry.Name))
+                    {
+                        continue; // Directory entry.
+                    }
+
+                    totalUncompressed += entry.Length;
+                    if (totalUncompressed > maxTotalUncompressedBytes || entry.Length > maxTotalUncompressedBytes)
+                    {
+                        return new ValidationResult(false, ["Zip archive exceeds the 32 MB uncompressed safety limit."], null);
+                    }
+
+                    string normalizedRel = entry.FullName.Replace('/', Path.DirectorySeparatorChar).TrimStart(Path.DirectorySeparatorChar);
+                    if (!CharacterPackValidator.TryResolveConfinedPath(fullStageRoot, normalizedRel, out string destPath))
+                    {
+                        return new ValidationResult(false, [$"Rejected unsafe archive entry path '{entry.FullName}'."], null);
+                    }
+
+                    string? parentDir = Path.GetDirectoryName(destPath);
+                    if (!string.IsNullOrWhiteSpace(parentDir))
+                    {
+                        Directory.CreateDirectory(parentDir);
+                    }
+
+                    using Stream entryStream = entry.Open();
+                    using FileStream outFs = new(destPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                    totalCopiedBytes += CopyWithByteCap(entryStream, outFs, maxTotalUncompressedBytes - totalCopiedBytes);
+                }
+            }
+
+            string? packRoot = ResolveExtractedPackRoot(fullStageRoot);
+            if (packRoot is null)
+            {
+                return new ValidationResult(false, ["No valid 'character.json' was found inside the zip archive."], null);
+            }
+
+            string manifestPath = Path.Combine(packRoot, "character.json");
+            JsonSerializerOptions readOpts = new()
+            {
+                PropertyNameCaseInsensitive = true,
+                ReadCommentHandling = JsonCommentHandling.Skip,
+                AllowTrailingCommas = true
+            };
+
+            CharacterManifest? manifest = JsonSerializer.Deserialize<CharacterManifest>(File.ReadAllText(manifestPath, Encoding.UTF8), readOpts);
+            if (manifest is null)
+            {
+                return new ValidationResult(false, ["'character.json' inside the archive could not be parsed."], null);
+            }
+
+            manifest.Id = SanitizeCharacterId(string.IsNullOrWhiteSpace(manifest.Id) ? manifest.Name : manifest.Id);
+            ValidationResult preCheck = CharacterPackValidator.Validate(manifest, packRoot, SpriteFrameCache.ProbeImageDimensions);
+            if (!preCheck.IsValid)
+            {
+                return preCheck;
+            }
+
+            string fullUserRoot = Path.GetFullPath(userCharactersDirectory);
+            Directory.CreateDirectory(fullUserRoot);
+
+            string targetId = manifest.Id;
+            if (!overwriteExisting)
+            {
+                int suffix = 2;
+                while (Directory.Exists(Path.Combine(fullUserRoot, targetId)))
+                {
+                    string suffixStr = $"-{suffix++}";
+                    string basePrefix = manifest.Id.Length + suffixStr.Length > 48
+                        ? manifest.Id[..(48 - suffixStr.Length)].TrimEnd('-', '_')
+                        : manifest.Id;
+                    targetId = SanitizeCharacterId(basePrefix + suffixStr);
+                }
+            }
+
+            manifest.Id = targetId;
+            if (!CharacterPackValidator.TryResolveConfinedPath(fullUserRoot, targetId, out string finalPackDir))
+            {
+                return new ValidationResult(false, [$"Resolved target path for '{targetId}' escapes user characters directory."], null);
+            }
+
+            if (Directory.Exists(finalPackDir))
+            {
+                Directory.Delete(finalPackDir, recursive: true);
+            }
+            Directory.CreateDirectory(finalPackDir);
+
+            HashSet<string> filesToCopy = new(StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(manifest.Preview))
+            {
+                filesToCopy.Add(manifest.Preview);
+            }
+            foreach (AnimationClipDefinition clip in manifest.Animations.Values)
+            {
+                filesToCopy.Add(clip.Sheet);
+            }
+
+            foreach (string relAsset in filesToCopy)
+            {
+                if (CharacterPackValidator.TryResolveConfinedPath(packRoot, relAsset, out string srcAsset) &&
+                    File.Exists(srcAsset) &&
+                    CharacterPackValidator.TryResolveConfinedPath(finalPackDir, relAsset, out string dstAsset))
+                {
+                    string? dstParent = Path.GetDirectoryName(dstAsset);
+                    if (!string.IsNullOrWhiteSpace(dstParent))
+                    {
+                        Directory.CreateDirectory(dstParent);
+                    }
+                    File.Copy(srcAsset, dstAsset, overwrite: true);
+                }
+            }
+
+            string updatedJson = JsonSerializer.Serialize(manifest, JsonOptions);
+            File.WriteAllText(Path.Combine(finalPackDir, "character.json"), updatedJson + Environment.NewLine, Encoding.UTF8);
+
+            return CharacterPackValidator.Validate(manifest, finalPackDir, SpriteFrameCache.ProbeImageDimensions);
+        }
+        finally
+        {
+            if (Directory.Exists(tempStage))
+            {
+                Directory.Delete(tempStage, recursive: true);
+            }
+        }
+    }
+
+    private static string? ResolveExtractedPackRoot(string stageRoot)
+    {
+        if (File.Exists(Path.Combine(stageRoot, "character.json")))
+        {
+            return stageRoot;
+        }
+
+        string[] subDirs = Directory.GetDirectories(stageRoot);
+        if (subDirs.Length == 1 && File.Exists(Path.Combine(subDirs[0], "character.json")))
+        {
+            return subDirs[0];
+        }
+
+        return null;
+    }
+
+    private static long CopyWithByteCap(Stream source, Stream destination, long maxBytes)
+    {
+        byte[] buffer = new byte[16384];
+        long written = 0;
+        int read;
+        while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            written += read;
+            if (written > maxBytes)
+            {
+                throw new InvalidDataException("Archive exceeds safety size limit.");
+            }
+            destination.Write(buffer, 0, read);
+        }
+
+        return written;
     }
 
     private static Dictionary<string, CharacterDialogueSet> BuildCleanedDialogues(Dictionary<string, CharacterDialogueSet> input)

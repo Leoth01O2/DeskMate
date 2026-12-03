@@ -2,6 +2,15 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.6.0] - 2026-12-03
+
+### Added
+- **Live Floor Anchor Calibration (`Anchor Y`) in Character Studio:**
+  - Added an interactive `Anchor Y` slider (`0.70..1.00`) paired with a real-time horizontal floor reference indicator directly over the live preview canvas in `CharacterEditorWindow` so GIF/PNG feet align cleanly with the Windows taskbar.
+- **One-Click Character Pack Export & Import (`.zip`):**
+  - Added `ExportPackToZip` and `ImportPackFromZip` in `CustomCharacterPackWriter` (using built-in `System.IO.Compression` with Zip-Slip path confinement, anti-zip-bomb entry/size caps, automatic single-wrapper folder detection, and collision-safe ID suffixing).
+  - Exposed **`Import (.zip)`** and per-character **`Export .zip`** buttons in the *Character Gallery* of `SettingsWindow` (localized VI & EN).
+
 ## [1.5.0] - 2026-12-03
 
 ### Added

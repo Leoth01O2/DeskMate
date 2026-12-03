@@ -99,6 +99,8 @@ public partial class CharacterEditorWindow : Window
             RenderHintCombo.SelectedIndex = 0;
             DefaultScaleSlider.Value = 0.65;
             ScaleValueText.Text = "65%";
+            AnchorYSlider.Value = 0.93;
+            UpdateAnchorFloorLineVisual();
             DescViBox.Text = "Nhân vật đồng hành tùy chỉnh trên màn hình.";
             DescEnBox.Text = "Custom desktop companion character.";
 
@@ -118,6 +120,8 @@ public partial class CharacterEditorWindow : Window
         RenderHintCombo.SelectedIndex = m.RenderHint == RenderHint.Pixel ? 1 : 0;
         DefaultScaleSlider.Value = Math.Clamp(m.DefaultScale, 0.35, 1.60);
         ScaleValueText.Text = $"{(int)Math.Round(DefaultScaleSlider.Value * 100)}%";
+        AnchorYSlider.Value = Math.Clamp(m.Anchor.Y, 0.70, 1.00);
+        UpdateAnchorFloorLineVisual();
         DescViBox.Text = m.DescriptionVi;
         DescEnBox.Text = m.DescriptionEn;
 
@@ -176,6 +180,7 @@ public partial class CharacterEditorWindow : Window
         TabDialoguesBtn.Content = Localizer.Get(_lang, "EditorTabDialogues");
         PreviewTitleText.Text = Localizer.Get(_lang, "EditorPreviewTitle");
         PreviewFlipCheck.Content = Localizer.Get(_lang, "EditorPreviewFlipX");
+        AnchorLabelText.Text = Localizer.Get(_lang, "EditorAnchorLabel");
 
         NameLabelText.Text = Localizer.Get(_lang, "EditorNameLabel");
         IdLabelText.Text = Localizer.Get(_lang, "EditorIdLabel");
@@ -788,6 +793,25 @@ public partial class CharacterEditorWindow : Window
         }
     }
 
+    private void OnAnchorYChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_suppressUiEvents || !IsInitialized) return;
+        UpdateAnchorFloorLineVisual();
+    }
+
+    internal void UpdateAnchorFloorLineVisual()
+    {
+        if (AnchorYSlider is null || PreviewFloorLine is null || AnchorValueText is null)
+        {
+            return;
+        }
+
+        double yRatio = Math.Clamp(AnchorYSlider.Value, 0.70, 1.00);
+        double topPx = Math.Clamp(Math.Round(yRatio * 168.0) - 1.0, 0.0, 166.0);
+        PreviewFloorLine.Margin = new Thickness(0, topPx, 0, 0);
+        AnchorValueText.Text = $"{yRatio:0.000}";
+    }
+
     private RenderHint GetSelectedRenderHint() =>
         RenderHintCombo.SelectedIndex == 1 ? RenderHint.Pixel : RenderHint.Smooth;
 
@@ -891,7 +915,8 @@ public partial class CharacterEditorWindow : Window
             DescriptionVi = DescViBox.Text,
             DescriptionEn = DescEnBox.Text,
             RenderHint = GetSelectedRenderHint(),
-            DefaultScale = DefaultScaleSlider.Value
+            DefaultScale = DefaultScaleSlider.Value,
+            AnchorY = Math.Round(AnchorYSlider.Value, 4)
         };
 
         foreach ((string key, ImportedAnimationClip clip) in _clips)

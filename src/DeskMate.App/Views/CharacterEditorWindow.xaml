@@ -124,8 +124,7 @@
                       Background="{DynamicResource SidebarBgBrush}"
                       BorderBrush="{DynamicResource CardBorderBrush}"
                       BorderThickness="1">
-                <Grid>
-                  <Border VerticalAlignment="Bottom" Height="2" Margin="20,0,20,16" Background="{DynamicResource AccentSoftBrush}" />
+                <Grid Width="168" Height="168" HorizontalAlignment="Center" VerticalAlignment="Center">
                   <Image x:Name="LivePreviewImage" Width="168" Height="168" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
                     <Image.RenderTransformOrigin>
                       <Point X="0.5" Y="0.5" />
@@ -134,10 +133,20 @@
                       <ScaleTransform x:Name="LivePreviewScale" ScaleX="1" ScaleY="1" />
                     </Image.RenderTransform>
                   </Image>
+                  <Border x:Name="PreviewFloorLine" VerticalAlignment="Top" Height="2" Margin="0,155,0,0" Background="{DynamicResource AccentBrush}" Opacity="0.9" IsHitTestVisible="False" />
                 </Grid>
               </Border>
               <TextBlock x:Name="PreviewStatusText" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,8,0,4" TextWrapping="Wrap" />
               <CheckBox x:Name="PreviewFlipCheck" Foreground="{DynamicResource TextPrimaryBrush}" Checked="OnPreviewFlipChanged" Unchecked="OnPreviewFlipChanged" />
+              <Grid Margin="0,8,0,2">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="AnchorLabelText" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                <TextBlock x:Name="AnchorValueText" Grid.Column="1" FontSize="12" FontWeight="SemiBold" />
+              </Grid>
+              <Slider x:Name="AnchorYSlider" Minimum="0.70" Maximum="1.00" TickFrequency="0.005" IsSnapToTickEnabled="True" Value="0.93" ValueChanged="OnAnchorYChanged" Margin="0,0,0,2" />
             </StackPanel>
           </Border>
 

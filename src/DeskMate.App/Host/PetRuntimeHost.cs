@@ -239,6 +239,26 @@ public sealed class PetRuntimeHost : IDisposable
         return true;
     }
 
+    public void ExportCharacterPackZip(CharacterPackDescriptor pack, string destinationZipPath) =>
+        CustomCharacterPackWriter.ExportPackToZip(pack, destinationZipPath);
+
+    public ValidationResult ImportCharacterPackZip(string zipFilePath, bool selectAfterImport = true)
+    {
+        ValidationResult result = CustomCharacterPackWriter.ImportPackFromZip(_userCharsDir, zipFilePath, overwriteExisting: false);
+        if (!result.IsValid || result.Descriptor is null)
+        {
+            return result;
+        }
+
+        ReloadCharacterPacks();
+        if (selectAfterImport)
+        {
+            SelectCharacter(result.Descriptor.Manifest.Id);
+        }
+
+        return result;
+    }
+
     public void SelectCharacter(string characterId)
     {
         CharacterPackDescriptor? found = _characters.FirstOrDefault(c => string.Equals(c.Manifest.Id, characterId, StringComparison.OrdinalIgnoreCase));

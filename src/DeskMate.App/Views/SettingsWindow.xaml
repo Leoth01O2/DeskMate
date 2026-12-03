@@ -166,6 +166,7 @@
 
           <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
             <Button x:Name="CreateCharacterBtn" Style="{StaticResource PrimaryButtonStyle}" Click="OnCreateCharacterClicked" Margin="0,0,8,0" />
+            <Button x:Name="ImportZipBtn" Style="{StaticResource SecondaryButtonStyle}" Click="OnImportZipClicked" Margin="0,0,8,0" />
             <Button x:Name="OpenCharsFolderBtn" Style="{StaticResource SecondaryButtonStyle}" Click="OnOpenCharsFolderClicked" Margin="0,0,8,0" />
             <Button x:Name="ReloadPacksBtn" Style="{StaticResource SecondaryButtonStyle}" Click="OnReloadPacksClicked" />
           </StackPanel>
