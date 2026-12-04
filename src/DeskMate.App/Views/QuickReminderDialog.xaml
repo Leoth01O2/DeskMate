@@ -36,9 +36,16 @@
         </StackPanel>
         <Button Style="{StaticResource ChromeButtonStyle}"
                 HorizontalAlignment="Right"
-                Content="✕"
                 Click="OnCancelClicked"
-                WindowChrome.IsHitTestVisibleInChrome="True" />
+                WindowChrome.IsHitTestVisibleInChrome="True">
+          <Path Data="M 1.5,1.5 L 7.5,7.5 M 7.5,1.5 L 1.5,7.5"
+                Width="9"
+                Height="9"
+                Stroke="{DynamicResource TextPrimaryBrush}"
+                StrokeThickness="1.35"
+                StrokeStartLineCap="Round"
+                StrokeEndLineCap="Round" />
+        </Button>
       </Grid>
 
       <Border Style="{StaticResource CardStyle}" Margin="0,0,0,14" Padding="15">

@@ -2,6 +2,13 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.14.3] - 2026-12-05
+
+### Fixed
+- **Compact Window Controls & Clean Concise Copy:**
+  - Resized `ChromeButtonStyle` (`28×28` → `22×22`, `CornerRadius="11"`) in [LiquidGlassResources.xaml](src/DeskMate.App/UI/LiquidGlassResources.xaml), compacted `SettingsWindow` header height (`30px`, `CaptionHeight="32"`) with proportional `38×3.5` drag pill, and replaced off-center Unicode characters with crisp vector `<Path>` minimize and close glyphs in [SettingsWindow.xaml](src/DeskMate.App/Views/SettingsWindow.xaml), [CharacterEditorWindow.xaml](src/DeskMate.App/Views/CharacterEditorWindow.xaml), and [QuickReminderDialog.xaml](src/DeskMate.App/Views/QuickReminderDialog.xaml).
+  - Removed redundant marketing/filler phrases across [Localizer.cs](src/DeskMate.App/Localization/Localizer.cs) (shortened `FooterNote` to `DeskMate vX.Y.Z`, simplified `AppSubtitle`, and trimmed verbose parentheticals across behavior, display, diagnostics, and tray labels).
+
 ## [1.14.2] - 2026-12-05
 
 ### Fixed

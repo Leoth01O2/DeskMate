@@ -13,7 +13,7 @@
         Background="#01000000"
         Foreground="{DynamicResource TextPrimaryBrush}">
   <WindowChrome.WindowChrome>
-    <WindowChrome CaptionHeight="38"
+    <WindowChrome CaptionHeight="32"
                   ResizeBorderThickness="6"
                   CornerRadius="20"
                   GlassFrameThickness="0"
@@ -31,31 +31,45 @@
           TextElement.Foreground="{DynamicResource TextPrimaryBrush}">
     <Grid>
       <Grid.RowDefinitions>
-        <RowDefinition Height="38" />
+        <RowDefinition Height="30" />
         <RowDefinition Height="*" />
       </Grid.RowDefinitions>
 
-      <!-- Minimal Frameless Drag Bar (iOS Sheet Grabber + Right Glass Window Controls) -->
-      <Grid Grid.Row="0" Margin="16,0,14,0">
-        <Border Width="44"
-                Height="4"
-                CornerRadius="2"
+      <!-- Compact Frameless Drag Bar (iOS Sheet Grabber + Proportionate Glass Window Controls) -->
+      <Grid Grid.Row="0" Margin="16,0,12,0">
+        <Border Width="38"
+                Height="3.5"
+                CornerRadius="1.75"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Background="{DynamicResource SwitchTrackOffBrush}"
-                Opacity="0.85" />
+                Opacity="0.80" />
 
         <StackPanel Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
                     WindowChrome.IsHitTestVisibleInChrome="True">
           <Button Style="{StaticResource ChromeButtonStyle}"
-                  Content="─"
                   Click="OnMinimizeWindowClicked"
-                  Margin="0,0,6,0" />
+                  Margin="0,0,6,0">
+            <Path Data="M 1,4.5 L 8,4.5"
+                  Width="9"
+                  Height="9"
+                  Stroke="{DynamicResource TextPrimaryBrush}"
+                  StrokeThickness="1.35"
+                  StrokeStartLineCap="Round"
+                  StrokeEndLineCap="Round" />
+          </Button>
           <Button Style="{StaticResource ChromeButtonStyle}"
-                  Content="✕"
-                  Click="OnCloseWindowClicked" />
+                  Click="OnCloseWindowClicked">
+            <Path Data="M 1.5,1.5 L 7.5,7.5 M 7.5,1.5 L 1.5,7.5"
+                  Width="9"
+                  Height="9"
+                  Stroke="{DynamicResource TextPrimaryBrush}"
+                  StrokeThickness="1.35"
+                  StrokeStartLineCap="Round"
+                  StrokeEndLineCap="Round" />
+          </Button>
         </StackPanel>
       </Grid>
 

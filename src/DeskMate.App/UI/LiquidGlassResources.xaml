@@ -189,13 +189,13 @@
 
   <!-- Compact Window Chrome Caption Button (Minimize / Close) -->
   <Style x:Key="ChromeButtonStyle" TargetType="Button">
-    <Setter Property="Width" Value="28" />
-    <Setter Property="Height" Value="28" />
+    <Setter Property="Width" Value="22" />
+    <Setter Property="Height" Value="22" />
     <Setter Property="Background" Value="{DynamicResource PillBgBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="FontSize" Value="11.5" />
+    <Setter Property="Padding" Value="0" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <Setter.Value>
@@ -204,7 +204,7 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
-                  CornerRadius="14"
+                  CornerRadius="11"
                   SnapsToDevicePixels="False">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
