@@ -2,6 +2,14 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.11.0] - 2026-12-04
+
+### Added & Fixed
+- **Long-Range Sprint, High-Altitude Leap Catch & Extended Cursor Push/Tug (`v1.11.0`):**
+  - **Removed Corner-to-Cursor Teleportation:** Eliminated the `3.2s` chase timeout bug in `PetStateMachine` that jumped `_x = _walkTargetX` instantaneously across the screen. Pets now **sprint briskly** (`3.15x` movement speed with `2.4x` `Walk` animation playback via `AnimationPlayer.Advance(dt, speedMultiplier)`) and stop naturally if unreachable within `7.5s`.
+  - **Screen-Wide & High-Up Detection:** Resting cursors anywhere on the active monitor (`WorkArea`) now trigger a rapid sprint over after `~1.35s` (or `~0.60s` when beside the pet), including `Relaxed` mode. If the cursor is high above the taskbar, pets execute an **athletic upward leap (`StartCursorLeap`)**, snatch the cursor mid-air (`TryCatchCursorDuringLeap`), pull it smoothly down on landing, and continue dragging/pushing it.
+  - **Extended Push/Tug Distance & Smooth Latch:** Increased push/tug runs to `380–540 DIP` (`1.55–2.65s`, `~10–16cm`), smoothly eased initial latch offsets with zero cursor snap, picked the open side with the most room on the active surface, and lowered post-interaction cooldown to `~6.5–7.0s` while keeping instant `AnyButtonDown` and user mouse-flick recoil (`8.5px`) safety guards intact.
+
 ## [1.10.1] - 2026-12-04
 
 ### Fixed

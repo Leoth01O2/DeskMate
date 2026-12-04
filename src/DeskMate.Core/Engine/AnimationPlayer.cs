@@ -101,17 +101,18 @@ public sealed class AnimationPlayer
     }
 
     /// <summary>
-    /// Advances clip playback by <paramref name="dtSeconds"/> (clamped internally).
+    /// Advances clip playback by <paramref name="dtSeconds"/> scaled by <paramref name="speedMultiplier"/>.
     /// Returns true if the active frame index changed.
     /// </summary>
-    public bool Advance(double dtSeconds)
+    public bool Advance(double dtSeconds, double speedMultiplier = 1.0)
     {
         if (dtSeconds <= 0)
         {
             return false;
         }
 
-        double clampedDt = Math.Min(dtSeconds, 0.25);
+        double safeScale = Math.Clamp(double.IsFinite(speedMultiplier) ? speedMultiplier : 1.0, 0.25, 3.5);
+        double clampedDt = Math.Min(dtSeconds * safeScale, 0.40);
         int frameCount = Math.Max(1, _currentClip.Frames);
         int previousFrame = CurrentFrameIndex;
 

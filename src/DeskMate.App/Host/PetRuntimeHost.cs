@@ -1156,7 +1156,7 @@ public sealed class PetRuntimeHost : IDisposable
 
             _cursorControlOwner = null;
             _lastInjectedCursorPos = null;
-            _globalCursorControlCooldown = 12.0;
+            _globalCursorControlCooldown = 6.5;
             return;
         }
 

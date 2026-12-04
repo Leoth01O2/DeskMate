@@ -667,12 +667,128 @@ public sealed class PetStateMachineTests
 
         Assert.True(prevTargetX > 460.0);
 
-        // Simulate user abruptly flicking the mouse away (> 7.5px external delta) -> instant release & startled Fall recoil!
+        // Simulate user abruptly flicking the mouse away (> 8.5px external delta) -> instant release & startled Fall recoil!
         CursorSnapshot yankedCursor = new(prevTargetX - 35, monitor.WorkArea.Bottom - 60, SpeedPxPerSec: 1800, IsValid: true, AnyButtonDown: false, UserExternalDeltaPx: 35.0);
         fsm.Step(0.02, monitor, cursor: yankedCursor);
 
         Assert.False(fsm.IsControllingCursor);
         Assert.Null(fsm.DesiredCursorPosition);
         Assert.Equal(PetState.Fall, fsm.State);
+    }
+
+    [Fact]
+    public void CursorControl_DistantCursorSprintsWithoutTeleporting_AndPushesLongDistance()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new()
+        {
+            MovementMode = MovementMode.FreeRoam,
+            ActivityFrequency = ActivityFrequency.Relaxed,
+            EnableGravity = true,
+            EnableCursorPlay = true,
+            EnableCursorControl = true
+        };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource { FixedDouble = 0.25 });
+
+        // Pet starts on far right while cursor sits steadily far left (~1200px away).
+        fsm.PlaceAt(1600, monitor.WorkArea.Bottom, facingRight: false, monitor);
+        CursorSnapshot farLeftCursor = new(400, monitor.WorkArea.Bottom - 40, SpeedPxPerSec: 0, IsValid: true);
+
+        // Wait ~1.5s stationary -> pet starts fast sprint approach without jumping instantaneously.
+        bool startedSprint = false;
+        double prevX = fsm.BottomCenterX;
+        for (int i = 0; i < 40; i++)
+        {
+            fsm.Step(0.05, monitor, cursor: farLeftCursor);
+            Assert.True(Math.Abs(fsm.BottomCenterX - prevX) <= 35.0);
+            prevX = fsm.BottomCenterX;
+            if (fsm.State == PetState.Walk)
+            {
+                startedSprint = true;
+                break;
+            }
+        }
+
+        Assert.True(startedSprint);
+
+        // Step sprint smoothly until pet reaches the distant cursor (~4s) — verify zero teleport jumps per step.
+        for (int i = 0; i < 200 && !fsm.IsControllingCursor; i++)
+        {
+            fsm.Step(0.03, monitor, cursor: farLeftCursor);
+            Assert.True(Math.Abs(fsm.BottomCenterX - prevX) <= 25.0);
+            prevX = fsm.BottomCenterX;
+        }
+
+        Assert.True(fsm.IsControllingCursor);
+        Assert.True(fsm.BottomCenterX <= 460.0);
+
+        // Now keep following cursor through full push/tug run -> total cursor carry spans well beyond 250 DIP (> 7cm).
+        double curX = fsm.DesiredCursorPosition!.Value.X;
+        double startCurX = curX;
+        double maxCarryDelta = 0;
+        for (int i = 0; i < 120 && fsm.IsControllingCursor; i++)
+        {
+            CursorSnapshot follow = new(curX, fsm.DesiredCursorPosition.Value.Y, SpeedPxPerSec: 0, IsValid: true, AnyButtonDown: false, UserExternalDeltaPx: 0);
+            fsm.Step(0.03, monitor, cursor: follow);
+            if (fsm.DesiredCursorPosition is (double nx, _))
+            {
+                curX = nx;
+                maxCarryDelta = Math.Max(maxCarryDelta, Math.Abs(curX - startCurX));
+            }
+        }
+
+        Assert.True(maxCarryDelta >= 260.0);
+    }
+
+    [Fact]
+    public void CursorControl_HighAltitudeCursorTriggersLeapCatchAndPullsDown()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new()
+        {
+            MovementMode = MovementMode.FreeRoam,
+            EnableGravity = true,
+            EnableCursorPlay = true,
+            EnableCursorControl = true
+        };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource { FixedDouble = 0.25 });
+
+        // Place pet right below a stationary cursor parked high up near top-center (y = 380).
+        fsm.PlaceAt(900, monitor.WorkArea.Bottom, facingRight: true, monitor);
+        CursorSnapshot highCursor = new(900, 380, SpeedPxPerSec: 0, IsValid: true);
+
+        bool leapedUp = false;
+        bool caughtInAir = false;
+        double curX = 900;
+        double curY = 380;
+
+        for (int i = 0; i < 180; i++)
+        {
+            CursorSnapshot snap = new(curX, curY, SpeedPxPerSec: 0, IsValid: true, AnyButtonDown: false, UserExternalDeltaPx: 0);
+            fsm.Step(0.025, monitor, cursor: snap);
+
+            if (fsm.State == PetState.Fall && fsm.VelocityY < -500)
+            {
+                leapedUp = true;
+            }
+
+            if (fsm.IsControllingCursor && fsm.DesiredCursorPosition is (double tx, double ty))
+            {
+                if (fsm.BottomCenterY < monitor.WorkArea.Bottom - 80)
+                {
+                    caughtInAir = true;
+                }
+                curX = tx;
+                curY = ty;
+                if (fsm.BottomCenterY >= monitor.WorkArea.Bottom - 2 && Math.Abs(curX - 900) > 80)
+                {
+                    break;
+                }
+            }
+        }
+
+        Assert.True(leapedUp);
+        Assert.True(caughtInAir);
+        Assert.True(curY > 750);
     }
 }
