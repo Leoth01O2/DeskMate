@@ -2,6 +2,15 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.14.0] - 2026-12-05
+
+### Added & Changed
+- **iOS 26 / Windows 11 Liquid Glass UI/UX Overhaul:**
+  - **Native DWM Acrylic Backdrop & Custom Frameless Chrome:** Added `DwmThemeHelper.TryEnableLiquidGlassBackdrop` (`DWMWA_SYSTEMBACKDROP_TYPE` = `DWMSBT_TRANSIENTWINDOW` Acrylic, rounded corners via `DWMWCP_ROUND`, and clean system border suppression) alongside unified [LiquidGlassResources.xaml](src/DeskMate.App/UI/LiquidGlassResources.xaml) and [LiquidGlassTheme.cs](src/DeskMate.App/UI/LiquidGlassTheme.cs) with adaptive Light/Dark optical transparency and graceful Windows 10 frosted gradient fallback.
+  - **Specular Rim & Concentric Capsule Design:** Upgraded `SettingsWindow`, `CharacterEditorWindow`, and `QuickReminderDialog` to frameless `WindowChrome` with glowing diagonal specular rim borders (`CardSpecularBrush`), concentric card/tile corner radii, capsule navigation & action pills, iOS pill toggle switches for checkboxes, tactile sliders, and Adaptive Light/Dark glass `ComboBox` & minimal `ScrollBar` templates.
+  - **Control-Center Floating Context Menu (`LiquidGlassContextMenu`):** Replaced the WinForms `ContextMenuStrip` & `FluentToolStripRenderer` for both **pet right-click** and **system tray icon right-click** with a floating Acrylic Liquid Glass menu featuring an active pet hero capsule (avatar + live status + quick Summon pill), a 2×2 iOS Control-Center quick-toggle grid (`Free/Pinned`, `Click-Through`, `Cursor Play+`, `Audio Vibe`), cascading Acrylic glass submenus (with character avatar thumbnails), multi-DPI taskbar-aware upward/inward positioning, and `Escape`/outside-click auto-dismiss.
+  - **Liquid Glass Speech Bubbles:** Enhanced `LayeredBubbleWindow` with translucent gradient frosted glass fill, top-left specular rim stroke, and full-capsule `Done` / `Snooze` buttons.
+
 ## [1.13.0] - 2026-12-04
 
 ### Changed & Fixed

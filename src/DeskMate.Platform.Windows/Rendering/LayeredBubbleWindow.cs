@@ -142,23 +142,34 @@ public sealed unsafe class LayeredBubbleWindow : IDisposable
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
 
-            int radius = (int)Math.Round(13 * dpi);
+            int radius = (int)Math.Round(16 * dpi);
             using GraphicsPath shadowPath = CreateBubblePath(_bubbleBodyRect, radius, tailCenterX, tailH, offsetY: (int)Math.Round(3 * dpi));
-            using (SolidBrush shadowBrush = new(Color.FromArgb(64, 0, 0, 0)))
+            using (SolidBrush shadowBrush = new(Color.FromArgb(52, 0, 0, 0)))
             {
                 g.FillPath(shadowBrush, shadowPath);
             }
 
             using GraphicsPath bodyPath = CreateBubblePath(_bubbleBodyRect, radius, tailCenterX, tailH, offsetY: 0);
-            Color bg = darkTheme ? Color.FromArgb(248, 28, 31, 39) : Color.FromArgb(250, 255, 255, 255);
-            Color border = darkTheme ? Color.FromArgb(225, 96, 108, 132) : Color.FromArgb(215, 168, 180, 198);
-            Color fg = darkTheme ? Color.FromArgb(250, 252, 255) : Color.FromArgb(18, 22, 30);
+            Color bgTop = darkTheme ? Color.FromArgb(234, 34, 42, 60) : Color.FromArgb(238, 255, 255, 255);
+            Color bgBottom = darkTheme ? Color.FromArgb(228, 20, 25, 36) : Color.FromArgb(230, 238, 246, 255);
+            Color specularTop = darkTheme ? Color.FromArgb(110, 255, 255, 255) : Color.FromArgb(225, 255, 255, 255);
+            Color specularBottom = darkTheme ? Color.FromArgb(46, 130, 175, 245) : Color.FromArgb(135, 168, 194, 230);
+            Color fg = darkTheme ? Color.FromArgb(248, 250, 254) : Color.FromArgb(15, 23, 42);
 
-            using (SolidBrush bgBrush = new(bg))
+            using (LinearGradientBrush bgBrush = new(
+                new Point(_bubbleBodyRect.Left, _bubbleBodyRect.Top),
+                new Point(_bubbleBodyRect.Right, _bubbleBodyRect.Bottom + tailH),
+                bgTop,
+                bgBottom))
             {
                 g.FillPath(bgBrush, bodyPath);
             }
-            using (Pen borderPen = new(border, Math.Max(1.25f, 1.35f * (float)dpi)))
+            using (LinearGradientBrush borderGrad = new(
+                new Point(_bubbleBodyRect.Left, _bubbleBodyRect.Top),
+                new Point(_bubbleBodyRect.Right, _bubbleBodyRect.Bottom + tailH),
+                specularTop,
+                specularBottom))
+            using (Pen borderPen = new(borderGrad, Math.Max(1.3f, 1.4f * (float)dpi)))
             {
                 g.DrawPath(borderPen, bodyPath);
             }
@@ -179,13 +190,14 @@ public sealed unsafe class LayeredBubbleWindow : IDisposable
                 int halfGap = (int)Math.Round(8 * dpi);
                 int availW = bubbleW - (paddingX * 2) - halfGap;
                 int btnW = availW / 2;
+                int pillRadius = btnH / 2;
 
                 _doneButtonRect = new Rectangle(_bubbleBodyRect.Left + paddingX, btnY, btnW, btnH);
                 _snoozeButtonRect = new Rectangle(_doneButtonRect.Right + halfGap, btnY, btnW, btnH);
 
-                DrawPillButton(g, _doneButtonRect, doneLabel, btnFont, Color.FromArgb(37, 99, 235), Color.White, (int)Math.Round(7 * dpi));
-                Color snoozeBg = darkTheme ? Color.FromArgb(56, 61, 74) : Color.FromArgb(229, 234, 242);
-                DrawPillButton(g, _snoozeButtonRect, snoozeLabel, btnFont, snoozeBg, fg, (int)Math.Round(7 * dpi));
+                DrawPillButton(g, _doneButtonRect, doneLabel, btnFont, Color.FromArgb(0, 122, 255), Color.White, pillRadius);
+                Color snoozeBg = darkTheme ? Color.FromArgb(205, 52, 62, 82) : Color.FromArgb(220, 232, 240, 252);
+                DrawPillButton(g, _snoozeButtonRect, snoozeLabel, btnFont, snoozeBg, fg, pillRadius);
             }
         }
 

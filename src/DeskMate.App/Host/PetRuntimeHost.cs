@@ -95,6 +95,10 @@ public sealed class PetRuntimeHost : IDisposable
     public string LogsDirectory => _logger.LogsDirectory;
     public int MeasuredPresentFps => _measuredPresentFps;
 
+    /// <summary>Resolves the monitor descriptor enclosing the given physical screen coordinate.</summary>
+    public MonitorDescriptor GetMonitorAt(int physicalX, int physicalY) =>
+        _screenService.GetMonitorAt(physicalX, physicalY);
+
     public PetRuntimeHost(AppLogger logger, string? appDataDirectoryOverride = null)
     {
         _logger = logger;

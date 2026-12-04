@@ -2,15 +2,14 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DeskMate.App.Host;
 using DeskMate.App.Localization;
+using DeskMate.App.UI;
 using DeskMate.Core.Engine;
 using DeskMate.Core.Models;
-using DeskMate.Platform.Windows.Lifecycle;
 using DeskMate.Platform.Windows.Rendering;
 
 namespace DeskMate.App.Views;
@@ -29,18 +28,11 @@ public partial class SettingsWindow : Window
     public SettingsWindow(PetRuntimeHost host)
     {
         _host = host;
-        bool isDark = DwmThemeHelper.IsWindowsDarkMode();
 
         InitializeComponent();
 
-        // Apply matching OS Dark/Light resources after BAML dictionary keys load, before Show(), to prevent white flash.
-        ApplyThemeResources(isDark);
-
-        SourceInitialized += (_, _) =>
-        {
-            nint hwnd = new WindowInteropHelper(this).Handle;
-            DwmThemeHelper.ApplyTitleBarTheme(hwnd, DwmThemeHelper.IsWindowsDarkMode());
-        };
+        // Attach Liquid Glass palette + Windows 11 Acrylic backdrop after BAML dictionary keys load, before Show().
+        LiquidGlassTheme.AttachWindow(this);
 
         _host.StateOrSettingsChanged += OnHostChanged;
 
@@ -82,38 +74,9 @@ public partial class SettingsWindow : Window
         RefreshDiagnostics();
     }
 
-    private void ApplyThemeResources(bool dark)
-    {
-        if (dark)
-        {
-            Resources["AppBgBrush"] = CreateBrush(24, 26, 32);
-            Resources["SidebarBgBrush"] = CreateBrush(31, 34, 42);
-            Resources["CardBgBrush"] = CreateBrush(38, 41, 51);
-            Resources["CardBorderBrush"] = CreateBrush(58, 63, 78);
-            Resources["TextPrimaryBrush"] = CreateBrush(242, 244, 248);
-            Resources["TextSecondaryBrush"] = CreateBrush(164, 173, 190);
-            Resources["AccentBrush"] = CreateBrush(59, 130, 246);
-            Resources["AccentSoftBrush"] = CreateBrush(49, 64, 96);
-        }
-        else
-        {
-            Resources["AppBgBrush"] = CreateBrush(243, 245, 249);
-            Resources["SidebarBgBrush"] = CreateBrush(234, 239, 246);
-            Resources["CardBgBrush"] = CreateBrush(255, 255, 255);
-            Resources["CardBorderBrush"] = CreateBrush(221, 227, 236);
-            Resources["TextPrimaryBrush"] = CreateBrush(24, 28, 36);
-            Resources["TextSecondaryBrush"] = CreateBrush(91, 100, 116);
-            Resources["AccentBrush"] = CreateBrush(37, 99, 235);
-            Resources["AccentSoftBrush"] = CreateBrush(220, 231, 254);
-        }
-    }
+    private void OnMinimizeWindowClicked(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
-    private static SolidColorBrush CreateBrush(byte r, byte g, byte b)
-    {
-        SolidColorBrush brush = new(System.Windows.Media.Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
-    }
+    private void OnCloseWindowClicked(object sender, RoutedEventArgs e) => Close();
 
     private void SyncControlsFromSettings()
     {
@@ -319,7 +282,7 @@ public partial class SettingsWindow : Window
             Border card = new()
             {
                 Style = (Style)FindResource("CardStyle"),
-                BorderBrush = isActive ? (System.Windows.Media.Brush)FindResource("AccentBrush") : (System.Windows.Media.Brush)FindResource("CardBorderBrush"),
+                BorderBrush = isActive ? (System.Windows.Media.Brush)FindResource("AccentBrush") : (System.Windows.Media.Brush)FindResource("CardSpecularBrush"),
                 BorderThickness = isActive ? new Thickness(2) : new Thickness(1)
             };
 
@@ -332,8 +295,10 @@ public partial class SettingsWindow : Window
             {
                 Width = 68,
                 Height = 68,
-                CornerRadius = new CornerRadius(10),
-                Background = (System.Windows.Media.Brush)FindResource("SidebarBgBrush"),
+                CornerRadius = new CornerRadius(12),
+                Background = (System.Windows.Media.Brush)FindResource("SubtleTileBgBrush"),
+                BorderBrush = (System.Windows.Media.Brush)FindResource("CardSpecularBrush"),
+                BorderThickness = new Thickness(1),
                 VerticalAlignment = VerticalAlignment.Center
             };
 
@@ -527,11 +492,16 @@ public partial class SettingsWindow : Window
         DiagnosticsPage.Visibility = index == 3 ? Visibility.Visible : Visibility.Collapsed;
 
         System.Windows.Media.Brush activeBg = (System.Windows.Media.Brush)FindResource("AccentSoftBrush");
+        System.Windows.Media.Brush activeRim = (System.Windows.Media.Brush)FindResource("CardSpecularBrush");
         System.Windows.Media.Brush transparent = System.Windows.Media.Brushes.Transparent;
         NavCharactersBtn.Background = index == 0 ? activeBg : transparent;
         NavBehaviorBtn.Background = index == 1 ? activeBg : transparent;
         NavDisplayBtn.Background = index == 2 ? activeBg : transparent;
         NavDiagnosticsBtn.Background = index == 3 ? activeBg : transparent;
+        NavCharactersBtn.BorderBrush = index == 0 ? activeRim : transparent;
+        NavBehaviorBtn.BorderBrush = index == 1 ? activeRim : transparent;
+        NavDisplayBtn.BorderBrush = index == 2 ? activeRim : transparent;
+        NavDiagnosticsBtn.BorderBrush = index == 3 ? activeRim : transparent;
 
         if (_activeTab == 3)
         {

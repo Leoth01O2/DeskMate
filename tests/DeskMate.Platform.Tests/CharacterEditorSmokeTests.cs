@@ -75,6 +75,16 @@ public sealed class CharacterEditorSmokeTests
                 Assert.Equal(2, host.GetSquadMembers().Count);
                 host.ClearExtraSquadPets();
                 Assert.Single(host.GetSquadMembers());
+
+                // Liquid Glass Context Menu + Theme smoke test across Light/Dark palettes & layout build
+                using DeskMate.App.UI.LiquidGlassContextMenu glassMenu = new(host, () => { }, () => { }, () => { });
+                System.Windows.Size measuredMenu = glassMenu.BuildForLayoutVerification();
+                Assert.True(measuredMenu.Width >= 280);
+                Assert.True(measuredMenu.Height >= 280);
+
+                DeskMate.App.UI.LiquidGlassTheme.ApplyPalette(glassMenu.Resources, dark: true, hasLiveNativeBackdrop: true);
+                glassMenu.RefreshTheme();
+                DeskMate.App.UI.LiquidGlassTheme.ApplyPalette(glassMenu.Resources, dark: false, hasLiveNativeBackdrop: false);
             }
             catch (Exception ex)
             {

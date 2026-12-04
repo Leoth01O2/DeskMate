@@ -2,16 +2,15 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DeskMate.App.Host;
 using DeskMate.App.Localization;
+using DeskMate.App.UI;
 using DeskMate.Core.Engine;
 using DeskMate.Core.Models;
 using DeskMate.Platform.Windows.Importing;
-using DeskMate.Platform.Windows.Lifecycle;
 using DeskMate.Platform.Windows.Rendering;
 
 namespace DeskMate.App.Views;
@@ -49,13 +48,7 @@ public partial class CharacterEditorWindow : Window
         _suppressUiEvents = true;
 
         InitializeComponent();
-        ApplyThemeResources(DwmThemeHelper.IsWindowsDarkMode());
-
-        SourceInitialized += (_, _) =>
-        {
-            nint hwnd = new WindowInteropHelper(this).Handle;
-            DwmThemeHelper.ApplyTitleBarTheme(hwnd, DwmThemeHelper.IsWindowsDarkMode());
-        };
+        LiquidGlassTheme.AttachWindow(this);
 
         _previewTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
         _previewTimer.Tick += OnPreviewTick;
@@ -296,10 +289,10 @@ public partial class CharacterEditorWindow : Window
 
         Border rowCard = new()
         {
-            Background = (System.Windows.Media.Brush)FindResource("SidebarBgBrush"),
-            BorderBrush = (System.Windows.Media.Brush)FindResource(hasClip ? "AccentSoftBrush" : "CardBorderBrush"),
+            Background = (System.Windows.Media.Brush)FindResource("SubtleTileBgBrush"),
+            BorderBrush = (System.Windows.Media.Brush)FindResource(hasClip ? "AccentBrush" : "CardSpecularBrush"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(12),
             Padding = new Thickness(10, 8, 10, 8),
             Margin = new Thickness(0, 0, 0, 8)
         };
@@ -313,8 +306,10 @@ public partial class CharacterEditorWindow : Window
         {
             Width = 44,
             Height = 44,
-            CornerRadius = new CornerRadius(7),
+            CornerRadius = new CornerRadius(9),
             Background = (System.Windows.Media.Brush)FindResource("CardBgBrush"),
+            BorderBrush = (System.Windows.Media.Brush)FindResource("CardSpecularBrush"),
+            BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Center
         };
         if (hasClip && clip is not null)
@@ -829,9 +824,9 @@ public partial class CharacterEditorWindow : Window
         DialoguesPage.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
 
         System.Windows.Media.Brush activeBg = (System.Windows.Media.Brush)FindResource("AccentSoftBrush");
-        System.Windows.Media.Brush cardBg = (System.Windows.Media.Brush)FindResource("CardBgBrush");
-        TabAnimationsBtn.Background = index == 0 ? activeBg : cardBg;
-        TabDialoguesBtn.Background = index == 1 ? activeBg : cardBg;
+        System.Windows.Media.Brush pillBg = (System.Windows.Media.Brush)FindResource("PillBgBrush");
+        TabAnimationsBtn.Background = index == 0 ? activeBg : pillBg;
+        TabDialoguesBtn.Background = index == 1 ? activeBg : pillBg;
     }
 
     private void OnDialogueLangChanged(object sender, SelectionChangedEventArgs e)
@@ -977,43 +972,12 @@ public partial class CharacterEditorWindow : Window
         Close();
     }
 
+    private void OnMinimizeWindowClicked(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
     private void OnCancelClicked(object sender, RoutedEventArgs e)
     {
         DialogResult = false;
         Close();
-    }
-
-    private void ApplyThemeResources(bool dark)
-    {
-        if (dark)
-        {
-            Resources["AppBgBrush"] = CreateBrush(24, 26, 32);
-            Resources["SidebarBgBrush"] = CreateBrush(31, 34, 42);
-            Resources["CardBgBrush"] = CreateBrush(38, 41, 51);
-            Resources["CardBorderBrush"] = CreateBrush(58, 63, 78);
-            Resources["TextPrimaryBrush"] = CreateBrush(242, 244, 248);
-            Resources["TextSecondaryBrush"] = CreateBrush(164, 173, 190);
-            Resources["AccentBrush"] = CreateBrush(59, 130, 246);
-            Resources["AccentSoftBrush"] = CreateBrush(49, 64, 96);
-        }
-        else
-        {
-            Resources["AppBgBrush"] = CreateBrush(243, 245, 249);
-            Resources["SidebarBgBrush"] = CreateBrush(234, 239, 246);
-            Resources["CardBgBrush"] = CreateBrush(255, 255, 255);
-            Resources["CardBorderBrush"] = CreateBrush(221, 227, 236);
-            Resources["TextPrimaryBrush"] = CreateBrush(24, 28, 36);
-            Resources["TextSecondaryBrush"] = CreateBrush(91, 100, 116);
-            Resources["AccentBrush"] = CreateBrush(37, 99, 235);
-            Resources["AccentSoftBrush"] = CreateBrush(220, 231, 254);
-        }
-    }
-
-    private static SolidColorBrush CreateBrush(byte r, byte g, byte b)
-    {
-        SolidColorBrush brush = new(System.Windows.Media.Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
     }
 
     private static List<string> ParseLines(string text) =>

@@ -268,6 +268,44 @@ public static class DwmThemeHelper
         _ = Win32Native.DwmSetWindowAttribute(hwnd, Win32Native.DWMWA_USE_IMMERSIVE_DARK_MODE, ref useDark, sizeof(int));
     }
 
+    /// <summary>
+    /// Enables Windows 11 native Acrylic/Mica blur behind custom-chrome or floating Liquid Glass surfaces.
+    /// Returns true on Windows 11 builds supporting <c>DWMWA_SYSTEMBACKDROP_TYPE</c>; false on older builds.
+    /// </summary>
+    public static bool TryEnableLiquidGlassBackdrop(nint hwnd, bool dark, bool useAcrylic = true, bool suppressSystemBorder = false)
+    {
+        if (hwnd == nint.Zero)
+        {
+            return false;
+        }
+
+        ApplyTitleBarTheme(hwnd, dark);
+
+        int cornerPref = Win32Native.DWMWCP_ROUND;
+        _ = Win32Native.DwmSetWindowAttribute(hwnd, Win32Native.DWMWA_WINDOW_CORNER_PREFERENCE, ref cornerPref, sizeof(int));
+
+        if (suppressSystemBorder)
+        {
+            int noBorder = Win32Native.DWMWA_COLOR_NONE;
+            _ = Win32Native.DwmSetWindowAttribute(hwnd, Win32Native.DWMWA_BORDER_COLOR, ref noBorder, sizeof(int));
+        }
+
+        Win32Native.MARGINS margins = new() { LeftWidth = -1, RightWidth = -1, TopHeight = -1, BottomHeight = -1 };
+        _ = Win32Native.DwmExtendFrameIntoClientArea(hwnd, ref margins);
+
+        int backdrop = useAcrylic ? Win32Native.DWMSBT_TRANSIENTWINDOW : Win32Native.DWMSBT_MAINWINDOW;
+        return Win32Native.DwmSetWindowAttribute(hwnd, Win32Native.DWMWA_SYSTEMBACKDROP_TYPE, ref backdrop, sizeof(int)) == 0;
+    }
+
+    /// <summary>Moves input focus cleanly to a newly opened floating menu or window.</summary>
+    public static void BringToForeground(nint hwnd)
+    {
+        if (hwnd != nint.Zero)
+        {
+            _ = Win32Native.SetForegroundWindow(hwnd);
+        }
+    }
+
     /// <summary>Enables Per-Monitor V2 DPI awareness for the process before creating windows.</summary>
     public static void EnablePerMonitorDpiV2()
     {

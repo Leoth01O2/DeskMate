@@ -1,13 +1,12 @@
 using System.Windows;
-using System.Windows.Interop;
 using DeskMate.App.Localization;
+using DeskMate.App.UI;
 using DeskMate.Core.Models;
-using DeskMate.Platform.Windows.Lifecycle;
 
 namespace DeskMate.App.Views;
 
 /// <summary>
-/// Compact modal dialog allowing users to schedule a custom timed reminder with an optional note.
+/// Compact Liquid Glass dialog allowing users to schedule a custom timed reminder with an optional note.
 /// </summary>
 public partial class QuickReminderDialog : Window
 {
@@ -22,16 +21,9 @@ public partial class QuickReminderDialog : Window
     public QuickReminderDialog(AppLanguage language)
     {
         _language = language;
-        bool isDark = DwmThemeHelper.IsWindowsDarkMode();
 
         InitializeComponent();
-        ApplyThemeResources(isDark);
-
-        SourceInitialized += (_, _) =>
-        {
-            nint hwnd = new WindowInteropHelper(this).Handle;
-            DwmThemeHelper.ApplyTitleBarTheme(hwnd, DwmThemeHelper.IsWindowsDarkMode());
-        };
+        LiquidGlassTheme.AttachWindow(this);
 
         ApplyLocalization();
         Loaded += (_, _) =>
@@ -50,37 +42,6 @@ public partial class QuickReminderDialog : Window
         NoteHintText.Text = Localizer.Get(_language, "QuickDialogNoteHint");
         CancelBtn.Content = Localizer.Get(_language, "EditorBtnCancel");
         StartBtn.Content = Localizer.Get(_language, "QuickDialogBtnStart");
-    }
-
-    private void ApplyThemeResources(bool dark)
-    {
-        if (dark)
-        {
-            Resources["AppBgBrush"] = CreateBrush(24, 26, 32);
-            Resources["CardBgBrush"] = CreateBrush(38, 41, 51);
-            Resources["CardBorderBrush"] = CreateBrush(58, 63, 78);
-            Resources["TextPrimaryBrush"] = CreateBrush(242, 244, 248);
-            Resources["TextSecondaryBrush"] = CreateBrush(164, 173, 190);
-            Resources["AccentBrush"] = CreateBrush(59, 130, 246);
-            Resources["AccentSoftBrush"] = CreateBrush(49, 64, 96);
-        }
-        else
-        {
-            Resources["AppBgBrush"] = CreateBrush(243, 245, 249);
-            Resources["CardBgBrush"] = CreateBrush(255, 255, 255);
-            Resources["CardBorderBrush"] = CreateBrush(221, 227, 236);
-            Resources["TextPrimaryBrush"] = CreateBrush(24, 28, 36);
-            Resources["TextSecondaryBrush"] = CreateBrush(91, 100, 116);
-            Resources["AccentBrush"] = CreateBrush(37, 99, 235);
-            Resources["AccentSoftBrush"] = CreateBrush(220, 231, 254);
-        }
-    }
-
-    private static System.Windows.Media.SolidColorBrush CreateBrush(byte r, byte g, byte b)
-    {
-        System.Windows.Media.SolidColorBrush brush = new(System.Windows.Media.Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
     }
 
     private void OnPresetClicked(object sender, RoutedEventArgs e)

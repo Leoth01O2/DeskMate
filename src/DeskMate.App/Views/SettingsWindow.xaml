@@ -2,162 +2,112 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="DeskMate"
-        ThemeMode="System"
-        Width="820"
-        Height="610"
-        MinWidth="720"
-        MinHeight="520"
+        Width="860"
+        Height="640"
+        MinWidth="740"
+        MinHeight="540"
+        WindowStyle="None"
+        AllowsTransparency="False"
+        ResizeMode="CanResizeWithGrip"
         WindowStartupLocation="CenterScreen"
-        Background="{DynamicResource AppBgBrush}"
+        Background="#01000000"
         Foreground="{DynamicResource TextPrimaryBrush}">
+  <WindowChrome.WindowChrome>
+    <WindowChrome CaptionHeight="44"
+                  ResizeBorderThickness="6"
+                  CornerRadius="20"
+                  GlassFrameThickness="0"
+                  UseAeroCaptionButtons="False" />
+  </WindowChrome.WindowChrome>
   <Window.Resources>
-    <SolidColorBrush x:Key="AppBgBrush" Color="#F3F5F9" />
-    <SolidColorBrush x:Key="SidebarBgBrush" Color="#EAEFF6" />
-    <SolidColorBrush x:Key="CardBgBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="CardBorderBrush" Color="#DDE3EC" />
-    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#181C24" />
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5B6474" />
-    <SolidColorBrush x:Key="AccentBrush" Color="#2563EB" />
-    <SolidColorBrush x:Key="AccentSoftBrush" Color="#DCE7FE" />
-
-    <Style x:Key="CardStyle" TargetType="Border">
-      <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="10" />
-      <Setter Property="Padding" Value="16" />
-      <Setter Property="Margin" Value="0,0,0,12" />
-    </Style>
-
-    <Style x:Key="NavButtonStyle" TargetType="Button">
-      <Setter Property="HorizontalContentAlignment" Value="Left" />
-      <Setter Property="Padding" Value="12,10" />
-      <Setter Property="Margin" Value="0,2" />
-      <Setter Property="Background" Value="Transparent" />
-      <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="FontSize" Value="13.5" />
-      <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="Root"
-                    Background="{TemplateBinding Background}"
-                    CornerRadius="8"
-                    Padding="{TemplateBinding Padding}">
-              <ContentPresenter VerticalAlignment="Center" />
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-
-    <Style x:Key="PrimaryButtonStyle" TargetType="Button">
-      <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
-      <Setter Property="Foreground" Value="White" />
-      <Setter Property="Padding" Value="14,7" />
-      <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="Root"
-                    Background="{TemplateBinding Background}"
-                    CornerRadius="7"
-                    Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Root" Property="Opacity" Value="0.9" />
-              </Trigger>
-              <Trigger Property="IsEnabled" Value="False">
-                <Setter TargetName="Root" Property="Opacity" Value="0.55" />
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
-
-    <Style x:Key="SecondaryButtonStyle" TargetType="Button">
-      <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-      <Setter Property="BorderBrush" Value="{DynamicResource CardBorderBrush}" />
-      <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="Padding" Value="12,6" />
-      <Setter Property="Cursor" Value="Hand" />
-      <Setter Property="Template">
-        <Setter.Value>
-          <ControlTemplate TargetType="Button">
-            <Border x:Name="Root"
-                    Background="{TemplateBinding Background}"
-                    BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="{TemplateBinding BorderThickness}"
-                    CornerRadius="7"
-                    Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-              </Trigger>
-            </ControlTemplate.Triggers>
-          </ControlTemplate>
-        </Setter.Value>
-      </Setter>
-    </Style>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/DeskMate.App;component/UI/LiquidGlassResources.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
   </Window.Resources>
 
-  <Grid Background="{DynamicResource AppBgBrush}"
-        TextElement.Foreground="{DynamicResource TextPrimaryBrush}">
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="226" />
-      <ColumnDefinition Width="*" />
-    </Grid.ColumnDefinitions>
+  <Border Background="{DynamicResource AppBgBrush}"
+          TextElement.Foreground="{DynamicResource TextPrimaryBrush}">
+    <Grid>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="44" />
+        <RowDefinition Height="*" />
+      </Grid.RowDefinitions>
 
-    <!-- Left Navigation Rail -->
-    <Border Grid.Column="0"
-            Background="{DynamicResource SidebarBgBrush}"
-            BorderBrush="{DynamicResource CardBorderBrush}"
-            BorderThickness="0,0,1,0"
-            Padding="14,18">
-      <DockPanel LastChildFill="True">
-        <StackPanel DockPanel.Dock="Top" Margin="4,0,4,18">
-          <TextBlock Text="DeskMate" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
-          <TextBlock x:Name="SubtitleText" TextWrapping="Wrap" FontSize="11.5" Margin="0,3,0,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+      <!-- Custom Frameless Glass Title Bar -->
+      <Grid Grid.Row="0" Margin="18,6,14,0">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Border Width="10"
+                  Height="10"
+                  CornerRadius="5"
+                  Background="{DynamicResource AccentGradientBrush}"
+                  Margin="0,0,9,0" />
+          <TextBlock Text="DeskMate"
+                     FontSize="13.5"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource TextPrimaryBrush}"
+                     VerticalAlignment="Center" />
         </StackPanel>
 
-        <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-          <Button x:Name="SummonSidebarBtn"
-                  Style="{StaticResource SecondaryButtonStyle}"
-                  Click="OnSummonClicked"
-                  Margin="0,0,0,10" />
-          <TextBlock x:Name="FooterNoteText"
-                     FontSize="11"
-                     TextWrapping="Wrap"
-                     TextAlignment="Center"
-                     HorizontalAlignment="Center"
-                     Foreground="{DynamicResource TextSecondaryBrush}" />
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    WindowChrome.IsHitTestVisibleInChrome="True">
+          <Button Style="{StaticResource ChromeButtonStyle}"
+                  Content="─"
+                  Click="OnMinimizeWindowClicked"
+                  Margin="0,0,6,0" />
+          <Button Style="{StaticResource ChromeButtonStyle}"
+                  Content="✕"
+                  Click="OnCloseWindowClicked" />
         </StackPanel>
+      </Grid>
 
-        <StackPanel>
-          <Button x:Name="NavCharactersBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="0" />
-          <Button x:Name="NavBehaviorBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="1" />
-          <Button x:Name="NavDisplayBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="2" />
-          <Button x:Name="NavDiagnosticsBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="3" />
-        </StackPanel>
-      </DockPanel>
-    </Border>
+      <Grid Grid.Row="1">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="244" />
+          <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-    <!-- Main Scrollable Content -->
-    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="24,20">
+        <!-- Floating Concentric Liquid Glass Navigation Dock -->
+        <Border Grid.Column="0"
+                Background="{DynamicResource SidebarBgBrush}"
+                BorderBrush="{DynamicResource CardSpecularBrush}"
+                BorderThickness="1"
+                CornerRadius="20"
+                Margin="14,6,0,14"
+                Padding="14,18">
+          <DockPanel LastChildFill="True">
+            <StackPanel DockPanel.Dock="Top" Margin="6,0,6,18">
+              <TextBlock Text="DeskMate" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+              <TextBlock x:Name="SubtitleText" TextWrapping="Wrap" FontSize="11.5" Margin="0,4,0,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+            </StackPanel>
+
+            <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+              <Button x:Name="SummonSidebarBtn"
+                      Style="{StaticResource SecondaryButtonStyle}"
+                      Click="OnSummonClicked"
+                      Margin="0,0,0,10" />
+              <TextBlock x:Name="FooterNoteText"
+                         FontSize="11"
+                         TextWrapping="Wrap"
+                         TextAlignment="Center"
+                         HorizontalAlignment="Center"
+                         Foreground="{DynamicResource TextSecondaryBrush}" />
+            </StackPanel>
+
+            <StackPanel>
+              <Button x:Name="NavCharactersBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="0" />
+              <Button x:Name="NavBehaviorBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="1" />
+              <Button x:Name="NavDisplayBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="2" />
+              <Button x:Name="NavDiagnosticsBtn" Style="{StaticResource NavButtonStyle}" Click="OnNavClicked" Tag="3" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+
+        <!-- Main Scrollable Content -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="22,8,22,20">
       <Grid>
         <!-- Page 0: Characters -->
         <StackPanel x:Name="CharactersPage" Visibility="Visible">
@@ -385,5 +335,7 @@
         </StackPanel>
       </Grid>
     </ScrollViewer>
-  </Grid>
+      </Grid>
+    </Grid>
+  </Border>
 </Window>
