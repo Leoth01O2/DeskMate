@@ -72,7 +72,7 @@ public sealed class BreakReminderService
     /// </summary>
     public bool Tick(double dtSeconds)
     {
-        if (!Enabled || dtSeconds <= 0 || _isAwaitingAck)
+        if (!Enabled || !double.IsFinite(dtSeconds) || dtSeconds <= 0 || _isAwaitingAck)
         {
             return false;
         }

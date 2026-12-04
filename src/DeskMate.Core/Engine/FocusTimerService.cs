@@ -159,7 +159,7 @@ public sealed class FocusTimerService
     /// </summary>
     public FocusTimerEvent? Tick(double dtSeconds)
     {
-        if (Mode == FocusTimerMode.None || IsPaused || dtSeconds <= 0)
+        if (Mode == FocusTimerMode.None || IsPaused || !double.IsFinite(dtSeconds) || dtSeconds <= 0)
         {
             return null;
         }

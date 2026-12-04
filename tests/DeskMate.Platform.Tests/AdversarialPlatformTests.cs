@@ -1,0 +1,183 @@
+using System.IO;
+using System.IO.Compression;
+using System.Text.RegularExpressions;
+using DeskMate.Core.Models;
+using DeskMate.Core.Validation;
+using DeskMate.Platform.Windows.Importing;
+using DeskMate.Platform.Windows.Rendering;
+using DeskMate.Platform.Windows.Services;
+
+namespace DeskMate.Platform.Tests;
+
+public sealed partial class AdversarialPlatformTests
+{
+    [GeneratedRegex("^[a-z0-9][a-z0-9-_]{1,63}$", RegexOptions.Compiled)]
+    private static partial Regex ValidIdRegex();
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("---")]
+    [InlineData("___")]
+    [InlineData("!!!!!")]
+    [InlineData("🔥🔥🔥")]
+    [InlineData("a")]
+    [InlineData("Đ")]
+    [InlineData("_bad_start")]
+    [InlineData("-dash-start-")]
+    public void SanitizeCharacterId_PathologicalShortAndSymbolInputs_AlwaysMatchesSlugContract(string raw)
+    {
+        string slug = CustomCharacterPackWriter.SanitizeCharacterId(raw);
+        Assert.Matches(ValidIdRegex(), slug);
+        Assert.False(slug.EndsWith('-') || slug.EndsWith('_'), $"Slug '{slug}' should not end with separator.");
+    }
+
+    [Fact]
+    public void SanitizeCharacterId_LongSeparatorRuns_NeverTruncatesToSingleCharacter()
+    {
+        string manyUnderscores = "x" + new string('_', 60) + "y";
+        string alternatingSeparators = "a" + string.Concat(Enumerable.Repeat("-_", 30)) + "b";
+        string longVietnamese = "  Đội___Hình---Siêu   Cấp   Vũ   Trụ   12345678901234567890  ";
+
+        foreach (string input in new[] { manyUnderscores, alternatingSeparators, longVietnamese })
+        {
+            string slug = CustomCharacterPackWriter.SanitizeCharacterId(input);
+            Assert.Matches(ValidIdRegex(), slug);
+            Assert.True(slug.Length is >= 2 and <= 48, $"Unexpected slug length for '{input}': '{slug}'");
+            Assert.False(slug.EndsWith('-') || slug.EndsWith('_'), $"Slug '{slug}' ended with separator.");
+        }
+    }
+
+    [Fact]
+    public void ImportPackFromZip_RejectsCorruptArchivesMalformedJsonAndInvalidContentGracefully()
+    {
+        string tempDir = CreateTempDir();
+        string destDir = Path.Combine(tempDir, "dest");
+        Directory.CreateDirectory(destDir);
+
+        try
+        {
+            // 1. Corrupt/non-zip file bytes
+            string fakeZip = Path.Combine(tempDir, "corrupt.zip");
+            File.WriteAllBytes(fakeZip, "NOT A ZIP ARCHIVE AT ALL!!!"u8.ToArray());
+            ValidationResult corruptRes = CustomCharacterPackWriter.ImportPackFromZip(destDir, fakeZip);
+            Assert.False(corruptRes.IsValid);
+            Assert.NotEmpty(corruptRes.Errors);
+
+            // 2. Zip with malformed JSON inside character.json
+            string badJsonZip = Path.Combine(tempDir, "bad-json.zip");
+            using (FileStream fs = new(badJsonZip, FileMode.CreateNew))
+            using (ZipArchive arch = new(fs, ZipArchiveMode.Create))
+            {
+                ZipArchiveEntry entry = arch.CreateEntry("character.json");
+                using StreamWriter sw = new(entry.Open());
+                sw.Write("{ invalid json : : :");
+            }
+            ValidationResult badJsonRes = CustomCharacterPackWriter.ImportPackFromZip(destDir, badJsonZip);
+            Assert.False(badJsonRes.IsValid);
+            Assert.NotEmpty(badJsonRes.Errors);
+
+            // 3. Zip exceeding entry cap (> 64 entries)
+            string tooManyEntriesZip = Path.Combine(tempDir, "too-many.zip");
+            using (FileStream fs = new(tooManyEntriesZip, FileMode.CreateNew))
+            using (ZipArchive arch = new(fs, ZipArchiveMode.Create))
+            {
+                for (int i = 0; i < 70; i++)
+                {
+                    ZipArchiveEntry e = arch.CreateEntry($"file_{i}.txt");
+                    using StreamWriter sw = new(e.Open());
+                    sw.Write("x");
+                }
+            }
+            ValidationResult manyRes = CustomCharacterPackWriter.ImportPackFromZip(destDir, tooManyEntriesZip);
+            Assert.False(manyRes.IsValid);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public unsafe void PersistentDibSurface_NaNRotationInvalidBuffersAndResizeLifecycle_HandledSafely()
+    {
+        const int size = 32;
+        byte[] src = new byte[size * size * 4];
+        int centerOffset = (((size / 2) * size) + (size / 2)) * 4;
+        src[centerOffset] = 10;
+        src[centerOffset + 1] = 200;
+        src[centerOffset + 2] = 50;
+        src[centerOffset + 3] = 255;
+
+        using PersistentDibSurface surface = new();
+        surface.EnsureSize(size, size);
+
+        // NaN or Infinity rotation must fall back safely to unrotated blit rather than blanking the frame!
+        surface.BlitFrame(src, flipHorizontal: false, rotationRadians: double.NaN);
+        byte* ptr = (byte*)surface.BitsPointer;
+        Assert.Equal(255, ptr[centerOffset + 3]);
+
+        surface.BlitFrame(src, flipHorizontal: true, rotationRadians: double.PositiveInfinity);
+        Assert.True(ptr[(((size / 2) * size) + (size / 2 - 1)) * 4 + 3] == 255 || ptr[centerOffset + 3] == 255);
+
+        // Undersized & null buffers must safely no-op without throwing
+        surface.BlitFrame(new byte[16], flipHorizontal: false, rotationRadians: 0.5);
+        surface.BlitFrame(null!, flipHorizontal: false, rotationRadians: 0.0);
+
+        // Rapid grow -> shrink -> reuse cycles
+        surface.EnsureSize(96, 96);
+        Assert.Equal(96, surface.Width);
+        surface.EnsureSize(16, 16);
+        Assert.Equal(16, surface.Height);
+
+        surface.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => surface.EnsureSize(32, 32));
+    }
+
+    [Fact]
+    public void SpriteFrameCache_CorruptPngAndOutOfBoundsCells_FailsGracefullyWithoutCrash()
+    {
+        string tempDir = CreateTempDir();
+        try
+        {
+            File.WriteAllBytes(Path.Combine(tempDir, "sheet.png"), [1, 2, 3, 4, 5, 6]);
+            CharacterManifest manifest = new()
+            {
+                Id = "corrupt-sheet",
+                Name = "Corrupt",
+                FrameWidth = 64,
+                FrameHeight = 64,
+                Animations = new(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["idle"] = new() { Sheet = "sheet.png", Row = 0, ColStart = 0, Frames = 2 }
+                }
+            };
+
+            using SpriteFrameCache cache = new();
+            cache.Rebuild(new CharacterPackDescriptor(manifest, tempDir, null), 1.0, 1.0);
+            Assert.False(cache.TryGetFrame("sheet.png", 0, 0, out _));
+
+            cache.Dispose();
+            Assert.Throws<ObjectDisposedException>(() => cache.Rebuild(new CharacterPackDescriptor(manifest, tempDir, null), 1.0, 1.0));
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void WindowsScreenService_ZeroAndInvalidWindowHandles_ReturnFalseCleanly()
+    {
+        WindowsScreenService svc = new();
+        Assert.False(svc.TryGetWindowBounds(nint.Zero, out _));
+        Assert.False(svc.TryGetWindowBounds(new nint(-1), out _));
+    }
+
+    private static string CreateTempDir()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "DeskMateAdvPlatTests_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+}

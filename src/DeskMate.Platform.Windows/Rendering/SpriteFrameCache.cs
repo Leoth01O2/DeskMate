@@ -82,15 +82,22 @@ public sealed class SpriteFrameCache : IDisposable
                         continue;
                     }
 
-                    using FileStream fs = File.OpenRead(sheetPath);
-                    using Image raw = Image.FromStream(fs, useEmbeddedColorManagement: false, validateImageData: true);
-                    if (raw.Width > CharacterPackValidator.MaxSheetDimension || raw.Height > CharacterPackValidator.MaxSheetDimension)
+                    try
+                    {
+                        using FileStream fs = File.OpenRead(sheetPath);
+                        using Image raw = Image.FromStream(fs, useEmbeddedColorManagement: false, validateImageData: true);
+                        if (raw.Width > CharacterPackValidator.MaxSheetDimension || raw.Height > CharacterPackValidator.MaxSheetDimension)
+                        {
+                            continue;
+                        }
+
+                        sheetBitmap = new Bitmap(raw);
+                        loadedSheets[sheetPath] = sheetBitmap;
+                    }
+                    catch
                     {
                         continue;
                     }
-
-                    sheetBitmap = new Bitmap(raw);
-                    loadedSheets[sheetPath] = sheetBitmap;
                 }
 
                 for (int f = 0; f < clip.Frames; f++)

@@ -48,11 +48,11 @@ public sealed class PetSquadCoordinator
             return;
         }
 
-        double dt = Math.Clamp(dtSeconds, 0.0, 0.10);
+        double dt = double.IsFinite(dtSeconds) ? Math.Clamp(dtSeconds, 0.0, 0.10) : 0.0;
         DecrementCooldowns(_bumpCooldowns, dt);
         DecrementCooldowns(_socialCooldowns, dt);
 
-        double dpi = Math.Max(0.5, monitor.DpiScale);
+        double dpi = double.IsFinite(monitor.DpiScale) ? Math.Clamp(monitor.DpiScale, 0.5, 4.0) : 1.0;
 
         for (int i = 0; i < pets.Count; i++)
         {
@@ -68,6 +68,12 @@ public sealed class PetSquadCoordinator
                 (int A, int B) pair = (i, j);
                 double dx = b.BottomCenterX - a.BottomCenterX;
                 double dy = b.BottomCenterY - a.BottomCenterY;
+                if (!double.IsFinite(dx) || !double.IsFinite(dy) ||
+                    !double.IsFinite(a.VelocityX) || !double.IsFinite(a.VelocityY) ||
+                    !double.IsFinite(b.VelocityX) || !double.IsFinite(b.VelocityY))
+                {
+                    continue;
+                }
 
                 (double aHalfW, double aHeight) = a.GetCollisionExtents(dpi);
                 (double bHalfW, double bHeight) = b.GetCollisionExtents(dpi);

@@ -2,6 +2,20 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.13.0] - 2026-12-04
+
+### Changed & Fixed
+- **Engine Modularization & Hot-Path Optimization:**
+  - Decomposed `PetStateMachine` cleanly into focused single-responsibility components (`PetMotionMath`, `DragVelocityEstimator`, `AudioBeatVibeTracker`, `WindowSurfaceTracker`, `CursorPlayController`) while preserving 100% of public APIs and desktop behaviors.
+  - Eliminated per-tick `List<string>` / `HashSet<string>` / LINQ `OrderBy` allocations via `CharacterManifest.HasAnySpecialClip()` and allocation-free non-repeating special clip selection in `PetStateMachine`.
+  - Unified duplicate `WindowPlatformInfo` / `ScreenRect` surface matching loops inside `WindowSurfaceTracker`.
+- **Adversarial & Chaos Stress Tests + Discovered Bug Fixes:**
+  - Added strict invariant & fuzz suites (`AdversarialAndStressTests` and `AdversarialPlatformTests`) covering 4-pet squad multi-DPI multi-monitor chaos fuzzing, `NaN`/`Infinity`/negative `dt` poisoning, tiny monitors + max scale, floating-window cursor bounds, instant abort across all cursor interaction phases, corrupt PNG/ZIP archives, and pathological ID slugs:
+    - Fixed `NaN`/`Infinity` poisoning across `PetStateMachine`, `PetSquadCoordinator`, `FocusTimerService`, `BreakReminderService`, `AnimationPlayer`, `PersistentDibSurface`, and `CharacterPackValidator`.
+    - Fixed degenerate small-monitor / large-scale `Math.Clamp` `ArgumentException` crashes via finite-safe `ClampCenter` / `ClampPreferMax` helpers.
+    - Fixed cursor sprint/grab ignoring floating window surface bounds when perched above the taskbar, suppressed random ceiling bounce deflection during upward cursor-catch leaps, and stopped mid-walk/cursor-control cleanly when swapping to an idle-only pack (`SetCharacter`).
+    - Fixed `CustomCharacterPackWriter.SanitizeCharacterId` trailing separator and single-character truncation bugs (`---`, `x____...y`), handled corrupt zip/JSON errors cleanly in `ImportPackFromZip`, handled corrupt PNG streams in `SpriteFrameCache`, filtered blank dialogue lines in `DialogueEngine`, and sanitized path-traversal tokens in `AppSettings.Normalize()`.
+
 ## [1.12.0] - 2026-12-04
 
 ### Added

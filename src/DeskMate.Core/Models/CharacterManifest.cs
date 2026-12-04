@@ -78,6 +78,44 @@ public sealed class CharacterManifest
         : RenderHint.Smooth;
 
     /// <summary>
+    /// Checks without heap allocations whether the manifest provides at least one special or action clip.
+    /// </summary>
+    public bool HasAnySpecialClip()
+    {
+        if (Animations.Count == 0)
+        {
+            return false;
+        }
+
+        if (Specials is { Count: > 0 })
+        {
+            for (int i = 0; i < Specials.Count; i++)
+            {
+                string key = Specials[i];
+                if (!string.IsNullOrWhiteSpace(key) && Animations.ContainsKey(key))
+                {
+                    return true;
+                }
+            }
+        }
+
+        if (Animations.ContainsKey("action"))
+        {
+            return true;
+        }
+
+        foreach (string key in Animations.Keys)
+        {
+            if (key.StartsWith("special", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Resolves valid special animation clip keys for random playback.
     /// Uses <see cref="Specials"/> when specified, or discovers <c>action</c> and <c>special*</c> keys automatically.
     /// </summary>

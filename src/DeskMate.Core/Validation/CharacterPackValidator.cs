@@ -62,9 +62,10 @@ public static partial class CharacterPackValidator
             errors.Add("defaultScale must be a finite value between 0.2 and 3.0.");
         }
 
-        if (manifest.Anchor.X is < 0.0 or > 1.0 || manifest.Anchor.Y is < 0.0 or > 1.0)
+        if (!double.IsFinite(manifest.Anchor.X) || !double.IsFinite(manifest.Anchor.Y) ||
+            manifest.Anchor.X is < 0.0 or > 1.0 || manifest.Anchor.Y is < 0.0 or > 1.0)
         {
-            errors.Add("anchor.x and anchor.y must be within [0.0, 1.0].");
+            errors.Add("anchor.x and anchor.y must be finite values within [0.0, 1.0].");
         }
 
         if (manifest.Animations is null || !manifest.Animations.ContainsKey("idle"))
@@ -100,11 +101,17 @@ public static partial class CharacterPackValidator
 
         Dictionary<string, (int Width, int Height)> probedSheets = new(StringComparer.OrdinalIgnoreCase);
 
-        foreach ((string key, AnimationClipDefinition clip) in manifest.Animations)
+        foreach ((string key, AnimationClipDefinition? clip) in manifest.Animations)
         {
             if (string.IsNullOrWhiteSpace(key))
             {
                 errors.Add("Animation clip key cannot be empty.");
+                continue;
+            }
+
+            if (clip is null)
+            {
+                errors.Add($"Animation '{key}' definition cannot be null.");
                 continue;
             }
 

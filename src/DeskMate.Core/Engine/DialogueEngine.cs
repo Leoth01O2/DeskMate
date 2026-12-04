@@ -80,7 +80,7 @@ public sealed class DialogueEngine
             return [];
         }
 
-        return category switch
+        IReadOnlyList<string> rawPool = category switch
         {
             DialogueCategory.Greet => set.Greet,
             DialogueCategory.Click => set.Click,
@@ -90,6 +90,22 @@ public sealed class DialogueEngine
             DialogueCategory.BreakReminder => set.BreakReminder,
             _ => []
         };
+
+        if (rawPool.Count == 0)
+        {
+            return [];
+        }
+
+        // Fast zero-allocation path when every line is non-blank.
+        for (int i = 0; i < rawPool.Count; i++)
+        {
+            if (string.IsNullOrWhiteSpace(rawPool[i]))
+            {
+                return rawPool.Where(static line => !string.IsNullOrWhiteSpace(line)).ToList();
+            }
+        }
+
+        return rawPool;
     }
 
     private static IReadOnlyList<string> GetDefaultPool(AppLanguage language, DialogueCategory category, int hour, int breakMinutes)

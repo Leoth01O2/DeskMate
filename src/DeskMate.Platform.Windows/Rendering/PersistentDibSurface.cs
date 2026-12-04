@@ -71,7 +71,7 @@ internal sealed unsafe class PersistentDibSurface : IDisposable
 
     public void BlitFrame(byte[] pbgraSource, bool flipHorizontal, double rotationRadians = 0.0, bool smoothSampling = true)
     {
-        if (_bitsPtr == nint.Zero || Width <= 0 || Height <= 0)
+        if (pbgraSource is null || _bitsPtr == nint.Zero || Width <= 0 || Height <= 0)
         {
             return;
         }
@@ -84,7 +84,7 @@ internal sealed unsafe class PersistentDibSurface : IDisposable
 
         fixed (byte* srcBytes = pbgraSource)
         {
-            if (Math.Abs(rotationRadians) < 0.004)
+            if (!double.IsFinite(rotationRadians) || Math.Abs(rotationRadians) < 0.004)
             {
                 if (!flipHorizontal)
                 {

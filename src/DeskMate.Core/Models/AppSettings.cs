@@ -185,8 +185,8 @@ public sealed class AppSettings
         }
 
         SquadCharacterIds = (SquadCharacterIds ?? [])
-            .Where(id => !string.IsNullOrWhiteSpace(id))
-            .Select(id => id.Trim())
+            .Where(IsSafeCharacterId)
+            .Select(static id => id.Trim())
             .Take(MaxTotalPets - 1)
             .ToList();
 
@@ -200,9 +200,13 @@ public sealed class AppSettings
             ActivityFrequency = ActivityFrequency.Balanced;
         }
 
-        if (string.IsNullOrWhiteSpace(ActiveCharacterId))
+        if (!IsSafeCharacterId(ActiveCharacterId))
         {
             ActiveCharacterId = "mochi-cat";
+        }
+        else
+        {
+            ActiveCharacterId = ActiveCharacterId.Trim();
         }
 
         LanguageCode = string.Equals(LanguageCode, "en", StringComparison.OrdinalIgnoreCase) ? "en" : "vi";
@@ -257,4 +261,16 @@ public sealed class AppSettings
         EnableAudioVibe = EnableAudioVibe,
         SquadCharacterIds = [.. SquadCharacterIds]
     };
+
+    private static bool IsSafeCharacterId(string? rawId)
+    {
+        if (string.IsNullOrWhiteSpace(rawId))
+        {
+            return false;
+        }
+
+        string trimmed = rawId.Trim();
+        return !trimmed.Contains("..", StringComparison.Ordinal) &&
+               trimmed.IndexOfAny(['/', '\\', ':', '\0', '*', '?', '"', '<', '>', '|']) < 0;
+    }
 }

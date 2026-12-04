@@ -67,8 +67,8 @@ public static partial class CustomCharacterPackWriter
     [GeneratedRegex("[^a-z0-9-_]+", RegexOptions.Compiled)]
     private static partial Regex InvalidSlugCharsRegex();
 
-    [GeneratedRegex("-{2,}", RegexOptions.Compiled)]
-    private static partial Regex MultiDashRegex();
+    [GeneratedRegex("[-_]{2,}", RegexOptions.Compiled)]
+    private static partial Regex MultiSeparatorRegex();
 
     /// <summary>
     /// Converts arbitrary user text into a safe folder/manifest slug matching <c>^[a-z0-9][a-z0-9-_]{1,63}$</c>.
@@ -96,19 +96,29 @@ public static partial class CustomCharacterPackWriter
         }
 
         string replaced = InvalidSlugCharsRegex().Replace(ascii.ToString().Replace(' ', '-'), "-");
-        replaced = MultiDashRegex().Replace(replaced, "-").Trim('-', '_');
+        replaced = MultiSeparatorRegex().Replace(replaced, "-").Trim('-', '_');
 
-        if (replaced.Length == 0 || !char.IsAsciiLetterOrDigit(replaced[0]))
+        if (replaced.Length == 0)
+        {
+            return "custom-pet";
+        }
+
+        if (!char.IsAsciiLetterOrDigit(replaced[0]))
         {
             replaced = "pet-" + replaced;
         }
 
-        if (replaced.Length < 2)
+        if (replaced.Length > 48)
         {
-            replaced = (replaced + "-pet");
+            replaced = replaced[..48].TrimEnd('-', '_');
         }
 
-        return replaced.Length > 48 ? replaced[..48].TrimEnd('-', '_') : replaced;
+        if (replaced.Length < 2)
+        {
+            replaced = (replaced.Length == 1 ? replaced : "pet") + "-pet";
+        }
+
+        return replaced;
     }
 
     /// <summary>
@@ -504,6 +514,10 @@ public static partial class CustomCharacterPackWriter
             File.WriteAllText(Path.Combine(finalPackDir, "character.json"), updatedJson + Environment.NewLine, Encoding.UTF8);
 
             return CharacterPackValidator.Validate(manifest, finalPackDir, SpriteFrameCache.ProbeImageDimensions);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or JsonException or IOException or UnauthorizedAccessException)
+        {
+            return new ValidationResult(false, [$"Failed to read character archive: {ex.Message}"], null);
         }
         finally
         {

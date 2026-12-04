@@ -106,7 +106,7 @@ public sealed class AnimationPlayer
     /// </summary>
     public bool Advance(double dtSeconds, double speedMultiplier = 1.0)
     {
-        if (dtSeconds <= 0)
+        if (!double.IsFinite(dtSeconds) || dtSeconds <= 0)
         {
             return false;
         }
