@@ -8,7 +8,7 @@
         MinHeight="540"
         WindowStyle="None"
         AllowsTransparency="False"
-        ResizeMode="CanResizeWithGrip"
+        ResizeMode="CanResize"
         WindowStartupLocation="CenterScreen"
         Background="#01000000"
         Foreground="{DynamicResource TextPrimaryBrush}">
@@ -31,7 +31,7 @@
           TextElement.Foreground="{DynamicResource TextPrimaryBrush}">
     <Grid>
       <Grid.RowDefinitions>
-        <RowDefinition Height="36" />
+        <RowDefinition Height="38" />
         <RowDefinition Height="*" />
       </Grid.RowDefinitions>
 
@@ -110,7 +110,7 @@
         </Border>
 
         <!-- Main Scrollable Content -->
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="20,2,22,20">
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Margin="0,2,8,16" Padding="20,4,14,4">
       <Grid>
         <!-- Page 0: Characters -->
         <StackPanel x:Name="CharactersPage" Visibility="Visible">

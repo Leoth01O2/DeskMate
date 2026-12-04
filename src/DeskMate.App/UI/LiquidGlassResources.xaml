@@ -11,8 +11,9 @@
   <SolidColorBrush x:Key="SidebarBgBrush" Color="#9EFFFFFF" />
   <SolidColorBrush x:Key="CardBgBrush" Color="#B0FFFFFF" />
   <SolidColorBrush x:Key="SubtleTileBgBrush" Color="#68DCE8F8" />
-  <SolidColorBrush x:Key="PillBgBrush" Color="#92FFFFFF" />
-  <SolidColorBrush x:Key="PillHoverBrush" Color="#C8E4EFFD" />
+  <SolidColorBrush x:Key="PillBgBrush" Color="#A8FFFFFF" />
+  <SolidColorBrush x:Key="PillHoverBrush" Color="#DAFFFFFF" />
+  <SolidColorBrush x:Key="PillPressedBrush" Color="#8CE2EDFC" />
   <SolidColorBrush x:Key="InputBgBrush" Color="#CCFFFFFF" />
   <SolidColorBrush x:Key="InputBorderBrush" Color="#507A96BD" />
   <SolidColorBrush x:Key="DividerBrush" Color="#1C0F172A" />
@@ -25,26 +26,41 @@
   <SolidColorBrush x:Key="SuccessBrush" Color="#1F9D48" />
   <SolidColorBrush x:Key="DangerBrush" Color="#DC2626" />
 
-  <!-- Subtle diagonal optical catchlight edge (bright glint at corners, translucent mid-edge) -->
-  <LinearGradientBrush x:Key="CardSpecularBrush" StartPoint="0,0" EndPoint="1,1">
-    <GradientStop Color="#C8FFFFFF" Offset="0" />
-    <GradientStop Color="#38FFFFFF" Offset="0.22" />
-    <GradientStop Color="#147DA2D8" Offset="0.76" />
-    <GradientStop Color="#66FFFFFF" Offset="1" />
+  <!-- Subtle overhead optical rim for cards and glass surfaces (even edge without corner blotches) -->
+  <LinearGradientBrush x:Key="CardSpecularBrush" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#E6FFFFFF" Offset="0" />
+    <GradientStop Color="#73A8C0E0" Offset="0.38" />
+    <GradientStop Color="#58829EC6" Offset="1" />
   </LinearGradientBrush>
 
-  <!-- Subtle curved lens meniscus sheen on top ~22% of glass surfaces -->
-  <LinearGradientBrush x:Key="SurfaceHighlightBrush" StartPoint="0,0" EndPoint="0,1">
-    <GradientStop Color="#32FFFFFF" Offset="0" />
-    <GradientStop Color="#06FFFFFF" Offset="0.26" />
-    <GradientStop Color="#00FFFFFF" Offset="1" />
+  <!-- Crisp low-contrast hairline stroke for compact buttons, pills, and tiles -->
+  <LinearGradientBrush x:Key="ControlBorderBrush" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#DCFFFFFF" Offset="0" />
+    <GradientStop Color="#7DA8BEDC" Offset="0.5" />
+    <GradientStop Color="#66849CC2" Offset="1" />
   </LinearGradientBrush>
 
-  <!-- Calm jewel-toned cobalt sapphire glass fill (high contrast, zero glaring neon cyan) -->
-  <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,1">
-    <GradientStop Color="#1973E8" Offset="0" />
-    <GradientStop Color="#0B5ED7" Offset="0.58" />
-    <GradientStop Color="#0748B0" Offset="1" />
+  <LinearGradientBrush x:Key="ControlHoverBorderBrush" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#F5FFFFFF" Offset="0" />
+    <GradientStop Color="#987694C0" Offset="1" />
+  </LinearGradientBrush>
+
+  <SolidColorBrush x:Key="SurfaceHighlightBrush" Color="#00FFFFFF" />
+
+  <!-- Calm jewel-toned cobalt sapphire glass fill (smooth vertical lift without gloss stripes) -->
+  <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#1C76E8" Offset="0" />
+    <GradientStop Color="#0852C2" Offset="1" />
+  </LinearGradientBrush>
+
+  <LinearGradientBrush x:Key="PrimaryHoverBrush" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#2C86F5" Offset="0" />
+    <GradientStop Color="#1162D8" Offset="1" />
+  </LinearGradientBrush>
+
+  <LinearGradientBrush x:Key="PrimaryBorderBrush" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#60FFFFFF" Offset="0" />
+    <GradientStop Color="#1E000000" Offset="1" />
   </LinearGradientBrush>
 
   <!-- Concentric Liquid Glass Card with delicate inner meniscus highlight -->
@@ -76,17 +92,18 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
-                  CornerRadius="13"
-                  Padding="{TemplateBinding Padding}">
+                  CornerRadius="12"
+                  Padding="{TemplateBinding Padding}"
+                  SnapsToDevicePixels="False">
             <ContentPresenter VerticalAlignment="Center" />
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
-              <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource CardSpecularBrush}" />
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource PillBgBrush}" />
+              <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
-              <Setter TargetName="Root" Property="Opacity" Value="0.82" />
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource PillPressedBrush}" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -94,13 +111,13 @@
     </Setter>
   </Style>
 
-  <!-- Primary Calm Sapphire Glass Capsule Button -->
+  <!-- Primary Calm Sapphire Action Button (clean single-layer surface) -->
   <Style x:Key="PrimaryButtonStyle" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource AccentGradientBrush}" />
     <Setter Property="Foreground" Value="White" />
-    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="Padding" Value="15,7.5" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CardSpecularBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource PrimaryBorderBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
@@ -110,23 +127,21 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
-                  CornerRadius="16"
-                  SnapsToDevicePixels="True">
-            <Border Background="{DynamicResource SurfaceHighlightBrush}"
-                    CornerRadius="15"
-                    Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
+                  CornerRadius="11"
+                  Padding="{TemplateBinding Padding}"
+                  SnapsToDevicePixels="False">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Root" Property="Opacity" Value="0.90" />
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource PrimaryHoverBrush}" />
+              <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource ControlHoverBorderBrush}" />
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
-              <Setter TargetName="Root" Property="Opacity" Value="0.78" />
+              <Setter TargetName="Root" Property="Opacity" Value="0.86" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter TargetName="Root" Property="Opacity" Value="0.50" />
+              <Setter TargetName="Root" Property="Opacity" Value="0.48" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -134,13 +149,13 @@
     </Setter>
   </Style>
 
-  <!-- Secondary Frosted Capsule Pill Button -->
+  <!-- Secondary Frosted Glass Button (clean translucent neutral frost, zero inner gloss strip) -->
   <Style x:Key="SecondaryButtonStyle" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource PillBgBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CardSpecularBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Padding" Value="13,7" />
+    <Setter Property="Padding" Value="12,6.5" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
@@ -150,23 +165,21 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
-                  CornerRadius="15"
-                  SnapsToDevicePixels="True">
-            <Border Background="{DynamicResource SurfaceHighlightBrush}"
-                    CornerRadius="14"
-                    Padding="{TemplateBinding Padding}">
-              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
+                  CornerRadius="11"
+                  Padding="{TemplateBinding Padding}"
+                  SnapsToDevicePixels="False">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Root" Property="Background" Value="{DynamicResource PillHoverBrush}" />
+              <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource ControlHoverBorderBrush}" />
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
-              <Setter TargetName="Root" Property="Opacity" Value="0.82" />
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource PillPressedBrush}" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter TargetName="Root" Property="Opacity" Value="0.48" />
+              <Setter TargetName="Root" Property="Opacity" Value="0.45" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -180,7 +193,7 @@
     <Setter Property="Height" Value="28" />
     <Setter Property="Background" Value="{DynamicResource PillBgBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource CardSpecularBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="FontSize" Value="11.5" />
     <Setter Property="Cursor" Value="Hand" />
@@ -191,15 +204,17 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
-                  CornerRadius="14">
+                  CornerRadius="14"
+                  SnapsToDevicePixels="False">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Root" Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource PillHoverBrush}" />
+              <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource ControlHoverBorderBrush}" />
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
-              <Setter TargetName="Root" Property="Opacity" Value="0.80" />
+              <Setter TargetName="Root" Property="Background" Value="{DynamicResource PillPressedBrush}" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -225,10 +240,11 @@
                     Height="22"
                     CornerRadius="11"
                     Background="{DynamicResource SwitchTrackOffBrush}"
-                    BorderBrush="{DynamicResource CardSpecularBrush}"
+                    BorderBrush="{DynamicResource ControlBorderBrush}"
                     BorderThickness="1"
                     VerticalAlignment="Center"
-                    Margin="0,1,10,1">
+                    Margin="0,1,10,1"
+                    SnapsToDevicePixels="False">
               <Border x:Name="Knob"
                       Width="16"
                       Height="16"
@@ -278,10 +294,11 @@
                       Height="18"
                       CornerRadius="9"
                       Background="{DynamicResource InputBgBrush}"
-                      BorderBrush="{DynamicResource CardSpecularBrush}"
+                      BorderBrush="{DynamicResource ControlBorderBrush}"
                       BorderThickness="1.5"
                       VerticalAlignment="Center"
-                      Margin="0,0,9,0">
+                      Margin="0,0,9,0"
+                      SnapsToDevicePixels="False">
                 <Ellipse x:Name="Dot"
                          Width="8"
                          Height="8"
@@ -384,10 +401,11 @@
                 <ControlTemplate TargetType="ToggleButton">
                   <Border x:Name="Box"
                           Background="{DynamicResource InputBgBrush}"
-                          BorderBrush="{DynamicResource CardSpecularBrush}"
+                          BorderBrush="{DynamicResource ControlBorderBrush}"
                           BorderThickness="1"
-                          CornerRadius="12"
-                          MinHeight="34">
+                          CornerRadius="11"
+                          MinHeight="34"
+                          SnapsToDevicePixels="False">
                     <Grid>
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -404,6 +422,7 @@
                   <ControlTemplate.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
                       <Setter TargetName="Box" Property="Background" Value="{DynamicResource PillHoverBrush}" />
+                      <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource ControlHoverBorderBrush}" />
                     </Trigger>
                   </ControlTemplate.Triggers>
                 </ControlTemplate>

@@ -308,7 +308,7 @@ public partial class CharacterEditorWindow : Window
             Height = 44,
             CornerRadius = new CornerRadius(9),
             Background = (System.Windows.Media.Brush)FindResource("CardBgBrush"),
-            BorderBrush = (System.Windows.Media.Brush)FindResource("CardSpecularBrush"),
+            BorderBrush = (System.Windows.Media.Brush)FindResource("ControlBorderBrush"),
             BorderThickness = new Thickness(1),
             VerticalAlignment = VerticalAlignment.Center
         };

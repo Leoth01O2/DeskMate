@@ -419,7 +419,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
             Height = 40,
             CornerRadius = new CornerRadius(11),
             Background = (MediaBrush)Resources["SubtleTileBgBrush"],
-            BorderBrush = (MediaBrush)Resources["CardSpecularBrush"],
+            BorderBrush = (MediaBrush)Resources["ControlBorderBrush"],
             BorderThickness = new Thickness(1),
             Margin = new Thickness(0, 0, 10, 0)
         };
@@ -512,9 +512,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
             BorderThickness = new Thickness(1),
             Cursor = System.Windows.Input.Cursors.Hand,
             Background = (MediaBrush)Resources[isActive ? "AccentGradientBrush" : "CardBgBrush"],
-            BorderBrush = isActive
-                ? new SolidColorBrush(MediaColor.FromArgb(110, 255, 255, 255))
-                : (MediaBrush)Resources["CardSpecularBrush"]
+            BorderBrush = (MediaBrush)Resources[isActive ? "PrimaryBorderBrush" : "ControlBorderBrush"]
         };
 
         StackPanel stack = new();
@@ -556,16 +554,19 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
             if (!isActive)
             {
                 tile.Background = (MediaBrush)Resources["PillHoverBrush"];
+                tile.BorderBrush = (MediaBrush)Resources["ControlHoverBorderBrush"];
             }
             else
             {
-                tile.Opacity = 0.92;
+                tile.Background = (MediaBrush)Resources["PrimaryHoverBrush"];
+                tile.BorderBrush = (MediaBrush)Resources["ControlHoverBorderBrush"];
             }
         };
         tile.MouseLeave += (_, _) =>
         {
             tile.Opacity = 1.0;
             tile.Background = (MediaBrush)Resources[isActive ? "AccentGradientBrush" : "CardBgBrush"];
+            tile.BorderBrush = (MediaBrush)Resources[isActive ? "PrimaryBorderBrush" : "ControlBorderBrush"];
         };
         tile.MouseLeftButtonUp += (_, e) =>
         {

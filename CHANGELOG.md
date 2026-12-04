@@ -2,6 +2,14 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.14.2] - 2026-12-05
+
+### Fixed
+- **Clean Glass Button & Control Surface Polish:**
+  - Removed the artificial nested inner gloss overlay (`SurfaceHighlightBrush` strip) from `PrimaryButtonStyle` and `SecondaryButtonStyle` in [LiquidGlassResources.xaml](src/DeskMate.App/UI/LiquidGlassResources.xaml) so buttons like `Xuất .zip`, `Sửa`, `+ Thả thêm`, `Đang dùng`, and top toolbar capsules render as clean, single-layer translucent frosted glass with smooth anti-aliased squircle corners (`CornerRadius="11"`, `SnapsToDevicePixels="False"`).
+  - Replaced high-contrast diagonal top-left corner strokes (`CardSpecularBrush`) on small controls with balanced overhead optical rim tokens (`ControlBorderBrush` / `ControlHoverBorderBrush` / `PrimaryBorderBrush`) and translucent pure-white neutral glass fills (`PillBgBrush`, `PillHoverBrush`, `PillPressedBrush`) in [LiquidGlassTheme.cs](src/DeskMate.App/UI/LiquidGlassTheme.cs), eliminating patchy white corner crescents and muddy slate button backgrounds.
+  - Replaced legacy `ResizeMode="CanResizeWithGrip"` corner dots with `ResizeMode="CanResize"` in [SettingsWindow.xaml](src/DeskMate.App/Views/SettingsWindow.xaml) and [CharacterEditorWindow.xaml](src/DeskMate.App/Views/CharacterEditorWindow.xaml), aligned right-panel scroll margins with the floating sidebar dock, and balanced character card action button widths (`SettingsWindow.xaml.cs`).
+
 ## [1.14.1] - 2026-12-05
 
 ### Fixed

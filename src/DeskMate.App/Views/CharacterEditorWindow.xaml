@@ -8,7 +8,7 @@
         MinHeight="580"
         WindowStyle="None"
         AllowsTransparency="False"
-        ResizeMode="CanResizeWithGrip"
+        ResizeMode="CanResize"
         WindowStartupLocation="CenterOwner"
         Background="#01000000"
         Foreground="{DynamicResource TextPrimaryBrush}">

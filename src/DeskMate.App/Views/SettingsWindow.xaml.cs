@@ -297,7 +297,7 @@ public partial class SettingsWindow : Window
                 Height = 68,
                 CornerRadius = new CornerRadius(12),
                 Background = (System.Windows.Media.Brush)FindResource("SubtleTileBgBrush"),
-                BorderBrush = (System.Windows.Media.Brush)FindResource("CardSpecularBrush"),
+                BorderBrush = (System.Windows.Media.Brush)FindResource("ControlBorderBrush"),
                 BorderThickness = new Thickness(1),
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -363,12 +363,13 @@ public partial class SettingsWindow : Window
                 VerticalAlignment = VerticalAlignment.Center
             };
 
+            bool hasDelete = _host.IsUserCharacterPack(pack);
             System.Windows.Controls.Button actionBtn = new()
             {
                 Content = isActive ? Localizer.Get(lang, "BtnApply") : Localizer.Get(lang, "BtnSelect"),
                 Style = (Style)FindResource(isActive ? "SecondaryButtonStyle" : "PrimaryButtonStyle"),
                 IsEnabled = !isActive,
-                MinWidth = 116
+                MinWidth = 126
             };
             string id = pack.Manifest.Id;
             actionBtn.Click += (_, _) => _host.SelectCharacter(id);
@@ -380,7 +381,7 @@ public partial class SettingsWindow : Window
                 Style = (Style)FindResource("SecondaryButtonStyle"),
                 IsEnabled = canSpawnExtra,
                 Margin = new Thickness(0, 5, 0, 0),
-                MinWidth = 116
+                MinWidth = 126
             };
             spawnBtn.Click += (_, _) => _host.AddSquadPet(id);
             btnCol.Children.Add(spawnBtn);
@@ -389,15 +390,18 @@ public partial class SettingsWindow : Window
             {
                 Orientation = System.Windows.Controls.Orientation.Horizontal,
                 HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-                Margin = new Thickness(0, 6, 0, 0)
+                Margin = new Thickness(0, 5, 0, 0)
             };
 
+            Thickness compactPad = new(10, 6, 10, 6);
             System.Windows.Controls.Button exportBtn = new()
             {
                 Content = Localizer.Get(lang, "BtnExportZip"),
                 Style = (Style)FindResource("SecondaryButtonStyle"),
-                Margin = new Thickness(0, 0, 4, 0),
-                MinWidth = 62
+                Padding = compactPad,
+                FontSize = 12,
+                Margin = new Thickness(0, 0, 6, 0),
+                MinWidth = hasDelete ? 60 : 70
             };
             exportBtn.Click += (_, _) => ExportCharacterZip(pack);
             subActions.Children.Add(exportBtn);
@@ -406,19 +410,23 @@ public partial class SettingsWindow : Window
             {
                 Content = Localizer.Get(lang, "BtnEditCharacter"),
                 Style = (Style)FindResource("SecondaryButtonStyle"),
-                MinWidth = 48
+                Padding = compactPad,
+                FontSize = 12,
+                MinWidth = hasDelete ? 46 : 50
             };
             editBtn.Click += (_, _) => OpenCharacterEditor(pack);
             subActions.Children.Add(editBtn);
 
-            if (_host.IsUserCharacterPack(pack))
+            if (hasDelete)
             {
                 System.Windows.Controls.Button deleteBtn = new()
                 {
                     Content = Localizer.Get(lang, "BtnDeleteCharacter"),
                     Style = (Style)FindResource("SecondaryButtonStyle"),
-                    Margin = new Thickness(4, 0, 0, 0),
-                    MinWidth = 48
+                    Padding = compactPad,
+                    FontSize = 12,
+                    Margin = new Thickness(6, 0, 0, 0),
+                    MinWidth = 46
                 };
                 deleteBtn.Click += (_, _) => ConfirmDeleteCustomCharacter(pack);
                 subActions.Children.Add(deleteBtn);
