@@ -7,6 +7,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using DeskMate.App.Host;
 using DeskMate.App.Localization;
@@ -28,8 +29,21 @@ namespace DeskMate.App.UI;
 /// </summary>
 internal sealed class LiquidGlassContextMenu : Window, IDisposable
 {
-    private const double MenuWidthDip = 304.0;
+    private const double MenuWidthDip = 306.0;
     private const double SubmenuWidthDip = 252.0;
+
+    private const string IconCompass = "M12,2 C6.48,2 2,6.48 2,12 C2,17.52 6.48,22 12,22 C17.52,22 22,17.52 22,12 C22,6.48 17.52,2 12,2 Z M14.1,14.1 L7.5,16.5 L9.9,9.9 L16.5,7.5 Z";
+    private const string IconPin = "M16,12 V4 H17 V2 H7 V4 H8 V12 L6,14 V16 H11.2 V22 H12.8 V16 H18 V14 L16,12 Z";
+    private const string IconEye = "M12,4.5 C7,4.5 2.73,7.61 1,12 C2.73,16.39 7,19.5 12,19.5 C17,19.5 21.27,16.39 23,12 C21.27,7.61 17,4.5 12,4.5 Z M12,17 C9.24,17 7,14.76 7,12 C7,9.24 9.24,7 12,7 C14.76,7 17,9.24 17,12 C17,14.76 14.76,17 12,17 Z M12,9.5 C10.62,9.5 9.5,10.62 9.5,12 C9.5,13.38 10.62,14.5 12,14.5 C13.38,14.5 14.5,13.38 14.5,12 C14.5,10.62 13.38,9.5 12,9.5 Z";
+    private const string IconCursor = "M5,2 L19,12.5 L12.5,13.5 L15.5,20.5 L13.2,21.5 L10.2,14.5 L5,19 Z";
+    private const string IconMusic = "M12,3 V13.55 C11.41,13.21 10.73,13 10,13 C7.79,13 6,14.79 6,17 C6,19.21 7.79,21 10,21 C12.21,21 14,19.21 14,17 V7 H18 V3 H12 Z";
+    private const string IconPerson = "M12,12 C14.21,12 16,10.21 16,8 C16,5.79 14.21,4 12,4 C9.79,4 8,5.79 8,8 C8,10.21 9.79,12 12,12 Z M12,14 C9.33,14 4,15.34 4,18 V20 H20 V18 C20,15.34 14.67,14 12,14 Z";
+    private const string IconSquad = "M16,11 C17.66,11 18.99,9.66 18.99,8 C18.99,6.34 17.66,5 16,5 C14.34,5 13,6.34 13,8 C13,9.66 14.34,11 16,11 Z M8,11 C9.66,11 10.99,9.66 10.99,8 C10.99,6.34 9.66,5 8,5 C6.34,5 5,6.34 5,8 C5,9.66 6.34,11 8,11 Z M8,13 C5.67,13 1,14.17 1,16.5 V19 H15 V16.5 C15,14.17 10.33,13 8,13 Z M16,13 C15.71,13 15.38,13.02 15.03,13.05 C16.19,13.89 17,15.02 17,16.5 V19 H23 V16.5 C23,14.17 18.33,13 16,13 Z";
+    private const string IconClock = "M12,2 C6.5,2 2,6.5 2,12 C2,17.5 6.5,22 12,22 C17.5,22 22,17.5 22,12 C22,6.5 17.5,2 12,2 Z M12,20 C7.59,20 4,16.41 4,12 C4,7.59 7.59,4 12,4 C16.41,4 20,7.59 20,12 C20,16.41 16.41,20 12,20 Z M12.5,7 H11 V13 L16.2,16.2 L17,14.9 L12.5,12.2 V7 Z";
+    private const string IconBolt = "M11,21 L12,14 H7 L13,3 L12,10 H17 L11,21 Z";
+    private const string IconCoffee = "M20,3 H4 V13 C4,15.21 5.79,17 8,17 H14 C16.21,17 18,15.21 18,13 V10 H20 C21.1,10 22,9.1 22,8 V5 C22,3.9 21.1,3 20,3 Z M20,8 H18 V5 H20 V8 Z M4,19 H20 V21 H4 V19 Z";
+    private const string IconSummon = "M12,8 C9.79,8 8,9.79 8,12 C8,14.21 9.79,16 12,16 C14.21,16 16,14.21 16,12 C16,9.79 14.21,8 12,8 Z M20.94,11 C20.48,6.83 17.17,3.52 13,3.06 V1 H11 V3.06 C6.83,3.52 3.52,6.83 3.06,11 H1 V13 H3.06 C3.52,17.17 6.83,20.48 11,20.94 V23 H13 V20.94 C17.17,20.48 20.48,17.17 20.94,13 H23 V11 H20.94 Z M12,19 C8.13,19 5,15.87 5,12 C5,8.13 8.13,5 12,5 C15.87,5 19,8.13 19,12 C19,15.87 15.87,19 12,19 Z";
+    private const string IconGear = "M19.14,12.94 C19.18,12.64 19.2,12.33 19.2,12 C19.2,11.68 19.18,11.36 19.13,11.06 L21.16,9.48 C21.34,9.34 21.39,9.07 21.28,8.87 L19.36,5.55 C19.24,5.33 18.99,5.26 18.77,5.33 L16.38,6.29 C15.88,5.91 15.35,5.59 14.76,5.35 L14.4,2.81 C14.36,2.57 14.16,2.4 13.92,2.4 H10.08 C9.84,2.4 9.64,2.57 9.6,2.81 L9.24,5.35 C8.65,5.59 8.12,5.92 7.63,6.29 L5.24,5.33 C5.02,5.25 4.77,5.33 4.65,5.55 L2.74,8.87 C2.62,9.08 2.66,9.34 2.86,9.48 L4.89,11.06 C4.84,11.36 4.8,11.69 4.8,12 C4.8,12.31 4.82,12.64 4.87,12.94 L2.84,14.52 C2.66,14.66 2.61,14.93 2.72,15.13 L4.64,18.45 C4.76,18.67 5.01,18.74 5.23,18.67 L7.62,17.71 C8.12,18.09 8.65,18.41 9.24,18.65 L9.6,21.19 C9.64,21.43 9.84,21.6 10.08,21.6 H13.92 C14.16,21.6 14.36,21.43 14.4,21.19 L14.76,18.65 C15.35,18.41 15.88,18.09 16.37,17.71 L18.76,18.67 C18.98,18.75 19.23,18.67 19.35,18.45 L21.27,15.13 C21.39,14.91 21.34,14.66 21.15,14.52 L19.14,12.94 Z M12,15.6 C10.02,15.6 8.4,13.98 8.4,12 C8.4,10.02 10.02,8.4 12,8.4 C13.98,8.4 15.6,10.02 15.6,12 C15.6,13.98 13.98,15.6 12,15.6 Z";
 
     private readonly PetRuntimeHost _host;
     private readonly Action _openSettingsAction;
@@ -66,16 +80,29 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
         Width = MenuWidthDip;
         Background = new SolidColorBrush(MediaColor.FromArgb(1, 0, 0, 0));
 
+        WindowChrome.SetWindowChrome(this, new WindowChrome
+        {
+            CaptionHeight = 0,
+            ResizeBorderThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(12),
+            GlassFrameThickness = new Thickness(0),
+            UseAeroCaptionButtons = false
+        });
+
         Resources.MergedDictionaries.Add(new ResourceDictionary
         {
             Source = new Uri("/DeskMate.App;component/UI/LiquidGlassResources.xaml", UriKind.RelativeOrAbsolute)
         });
 
-        _rootStack = new StackPanel();
+        _rootStack = new StackPanel
+        {
+            RenderTransform = new TranslateTransform(0, 0)
+        };
         _shellBorder = new Border
         {
             Width = MenuWidthDip,
             Padding = new Thickness(11),
+            CornerRadius = new CornerRadius(8),
             Child = _rootStack
         };
         Content = _shellBorder;
@@ -84,9 +111,8 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
 
         SourceInitialized += (_, _) =>
         {
-            nint hwnd = new WindowInteropHelper(this).Handle;
             _isDarkTheme = DwmThemeHelper.IsWindowsDarkMode();
-            bool liveBlur = DwmThemeHelper.TryEnableLiquidGlassBackdrop(hwnd, _isDarkTheme, useAcrylic: true, suppressSystemBorder: true);
+            bool liveBlur = LiquidGlassTheme.EnableWindowAcrylicComposition(this, _isDarkTheme);
             ApplySurfacePalette(_isDarkTheme, liveBlur);
         };
 
@@ -105,9 +131,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
         }
 
         _isDarkTheme = DwmThemeHelper.IsWindowsDarkMode();
-        nint hwnd = new WindowInteropHelper(this).Handle;
-        bool liveBlur = hwnd != nint.Zero &&
-                        DwmThemeHelper.TryEnableLiquidGlassBackdrop(hwnd, _isDarkTheme, useAcrylic: true, suppressSystemBorder: true);
+        bool liveBlur = LiquidGlassTheme.EnableWindowAcrylicComposition(this, _isDarkTheme);
         ApplySurfacePalette(_isDarkTheme, liveBlur);
         _submenu.SyncTheme(_isDarkTheme);
     }
@@ -140,10 +164,9 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
 
         if (!_hasShownOnce)
         {
-            // Show briefly with pre-estimated coordinates so PresentationSource exists for exact per-monitor placement.
+            // Keep Window.Opacity at 1.0 always so DWM DWMSBT_TRANSIENTWINDOW Acrylic blur never falls back to layered flat slate!
             Left = physicalX / estDpi;
             Top = physicalY / estDpi;
-            Opacity = 0;
             Show();
             _hasShownOnce = true;
         }
@@ -153,7 +176,6 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
             Top = physicalY / estDpi;
             if (!IsVisible)
             {
-                Opacity = 0;
                 Show();
             }
         }
@@ -209,7 +231,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
 
         bool isFree = settings.MovementMode == MovementMode.FreeRoam;
         toggleGrid.Children.Add(BuildQuickTile(
-            glyph: isFree ? "🐾" : "📌",
+            iconPath: isFree ? IconCompass : IconPin,
             label: Localizer.Get(lang, isFree ? "TileModeFree" : "TileModePinned"),
             isActive: isFree,
             margin: new Thickness(0, 0, 4, 4),
@@ -223,7 +245,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
             }));
 
         toggleGrid.Children.Add(BuildQuickTile(
-            glyph: "👁",
+            iconPath: IconEye,
             label: Localizer.Get(lang, "TileClickThrough"),
             isActive: settings.ClickThrough,
             margin: new Thickness(4, 0, 0, 4),
@@ -234,7 +256,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
             }));
 
         toggleGrid.Children.Add(BuildQuickTile(
-            glyph: "🖱",
+            iconPath: IconCursor,
             label: Localizer.Get(lang, "TileCursorControl"),
             isActive: settings.EnableCursorControl,
             margin: new Thickness(0, 4, 4, 0),
@@ -245,7 +267,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
             }));
 
         toggleGrid.Children.Add(BuildQuickTile(
-            glyph: "🎵",
+            iconPath: IconMusic,
             label: Localizer.Get(lang, "TileAudioVibe"),
             isActive: settings.EnableAudioVibe,
             margin: new Thickness(4, 4, 0, 0),
@@ -261,7 +283,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
         // 3. Cascading Submenu Rows & Tactile Toggle Rows
         _rootStack.Children.Add(BuildSubmenuRow(
             submenuIndex: 0,
-            glyph: "🎭",
+            iconPath: IconPerson,
             title: Localizer.Get(lang, "TrayCharacter"),
             badgeText: active.Manifest.Name,
             populateSubmenu: PopulateCharacterSubmenu));
@@ -269,7 +291,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
         string squadBadge = squad.Count > 1 ? $"{squad.Count}/{AppSettings.MaxTotalPets}" : string.Empty;
         _rootStack.Children.Add(BuildSubmenuRow(
             submenuIndex: 1,
-            glyph: "🫂",
+            iconPath: IconSquad,
             title: Localizer.Get(lang, "TraySquadMenu"),
             badgeText: squadBadge,
             populateSubmenu: PopulateSquadSubmenu));
@@ -282,13 +304,13 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
         }
         _rootStack.Children.Add(BuildSubmenuRow(
             submenuIndex: 2,
-            glyph: "⏱",
+            iconPath: IconClock,
             title: Localizer.Get(lang, "TrayFocusMenu"),
             badgeText: focusBadge,
             populateSubmenu: PopulateFocusSubmenu));
 
         _rootStack.Children.Add(BuildToggleRow(
-            glyph: "⚡",
+            iconPath: IconBolt,
             title: Localizer.Get(lang, "TrayCursorPlay"),
             isActive: settings.EnableCursorPlay,
             extraPillText: null,
@@ -300,7 +322,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
             }));
 
         _rootStack.Children.Add(BuildToggleRow(
-            glyph: "☕",
+            iconPath: IconCoffee,
             title: $"{Localizer.Get(lang, "TrayBreakEnabled")} ({settings.BreakIntervalMinutes}m)",
             isActive: settings.BreakReminderEnabled,
             extraPillText: Localizer.Get(lang, "MenuBtnTest"),
@@ -323,9 +345,22 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
         footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+        StackPanel settingsLabel = new()
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        settingsLabel.Children.Add(CreateVectorIcon(IconGear, System.Windows.Media.Brushes.White, 13));
+        settingsLabel.Children.Add(new TextBlock
+        {
+            Text = Localizer.Get(lang, "MenuBtnSettings"),
+            Margin = new Thickness(7, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        });
+
         WpfButton settingsBtn = new()
         {
-            Content = $"⚙  {Localizer.Get(lang, "MenuBtnSettings")}",
+            Content = settingsLabel,
             Style = (Style)Resources["PrimaryButtonStyle"],
             Padding = new Thickness(12, 8, 12, 8),
             FontSize = 12.5
@@ -420,7 +455,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
         if (focusSnap.IsActive)
         {
             TimeSpan rem = TimeSpan.FromSeconds(focusSnap.RemainingSeconds);
-            statusLine += $" • ⏱ {rem:mm\\:ss}";
+            statusLine += $" • {rem:mm\\:ss}";
         }
 
         meta.Children.Add(new TextBlock
@@ -433,9 +468,22 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
         Grid.SetColumn(meta, 1);
         row.Children.Add(meta);
 
+        StackPanel summonContent = new()
+        {
+            Orientation = System.Windows.Controls.Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        summonContent.Children.Add(CreateVectorIcon(IconSummon, (MediaBrush)Resources["TextPrimaryBrush"], 12));
+        summonContent.Children.Add(new TextBlock
+        {
+            Text = Localizer.Get(lang, "TileSummonShort"),
+            Margin = new Thickness(5, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        });
+
         WpfButton summonBtn = new()
         {
-            Content = $"⌖ {Localizer.Get(lang, "TileSummonShort")}",
+            Content = summonContent,
             Style = (Style)Resources["SecondaryButtonStyle"],
             Padding = new Thickness(9, 5, 9, 5),
             FontSize = 11.5,
@@ -454,7 +502,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
         return card;
     }
 
-    private Border BuildQuickTile(string glyph, string label, bool isActive, Thickness margin, Action onClick)
+    private Border BuildQuickTile(string iconPath, string label, bool isActive, Thickness margin, Action onClick)
     {
         Border tile = new()
         {
@@ -465,18 +513,16 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
             Cursor = System.Windows.Input.Cursors.Hand,
             Background = (MediaBrush)Resources[isActive ? "AccentGradientBrush" : "CardBgBrush"],
             BorderBrush = isActive
-                ? new SolidColorBrush(MediaColor.FromArgb(140, 255, 255, 255))
+                ? new SolidColorBrush(MediaColor.FromArgb(110, 255, 255, 255))
                 : (MediaBrush)Resources["CardSpecularBrush"]
         };
 
         StackPanel stack = new();
         Grid topRow = new();
-        topRow.Children.Add(new TextBlock
-        {
-            Text = glyph,
-            FontSize = 14,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Left
-        });
+        MediaBrush iconBrush = isActive ? System.Windows.Media.Brushes.White : (MediaBrush)Resources["TextPrimaryBrush"];
+        FrameworkElement iconVisual = CreateVectorIcon(iconPath, iconBrush, 15);
+        iconVisual.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
+        topRow.Children.Add(iconVisual);
 
         Border statusDot = new()
         {
@@ -532,7 +578,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
 
     private Border BuildSubmenuRow(
         int submenuIndex,
-        string glyph,
+        string iconPath,
         string title,
         string badgeText,
         Action<StackPanel> populateSubmenu)
@@ -547,17 +593,15 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
         };
 
         Grid grid = new();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
 
-        grid.Children.Add(new TextBlock
-        {
-            Text = glyph,
-            FontSize = 13,
-            VerticalAlignment = VerticalAlignment.Center
-        });
+        FrameworkElement rowIcon = CreateVectorIcon(iconPath, (MediaBrush)Resources["TextSecondaryBrush"], 14);
+        rowIcon.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
+        rowIcon.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Add(rowIcon);
 
         TextBlock titleBlock = new()
         {
@@ -636,7 +680,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
     }
 
     private Border BuildToggleRow(
-        string glyph,
+        string iconPath,
         string title,
         bool isActive,
         string? extraPillText,
@@ -653,17 +697,15 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
         };
 
         Grid grid = new();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        grid.Children.Add(new TextBlock
-        {
-            Text = glyph,
-            FontSize = 13,
-            VerticalAlignment = VerticalAlignment.Center
-        });
+        FrameworkElement rowIcon = CreateVectorIcon(iconPath, (MediaBrush)Resources["TextSecondaryBrush"], 14);
+        rowIcon.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
+        rowIcon.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Add(rowIcon);
 
         TextBlock titleBlock = new()
         {
@@ -841,14 +883,14 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
 
             if (snap.Mode == FocusTimerMode.PomodoroFocus)
             {
-                panel.Children.Add(BuildSubmenuItem(null, "☕", Localizer.Get(lang, "TrayFocusBreakNow"), false, true, () =>
+                panel.Children.Add(BuildSubmenuItem(null, IconCoffee, Localizer.Get(lang, "TrayFocusBreakNow"), false, true, () =>
                 {
                     HideMenu();
                     _host.StartPomodoroBreak(5);
                 }));
             }
 
-            panel.Children.Add(BuildSubmenuItem(null, "⏹", Localizer.Get(lang, "TrayFocusStop"), false, true, () =>
+            panel.Children.Add(BuildSubmenuItem(null, "M6,6 H18 V18 H6 Z", Localizer.Get(lang, "TrayFocusStop"), false, true, () =>
             {
                 HideMenu();
                 _host.StopFocusTimer();
@@ -856,7 +898,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
             panel.Children.Add(BuildDivider());
         }
 
-        panel.Children.Add(BuildSubmenuItem(null, "🍅", Localizer.Get(lang, "TrayPomodoroStart"), false, true, () =>
+        panel.Children.Add(BuildSubmenuItem(null, IconClock, Localizer.Get(lang, "TrayPomodoroStart"), false, true, () =>
         {
             HideMenu();
             _host.StartPomodoro(25, 5);
@@ -868,14 +910,14 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
         for (int i = 0; i < presets.Length; i++)
         {
             int mins = presets[i];
-            panel.Children.Add(BuildSubmenuItem(null, "⏲", Localizer.Get(lang, keys[i]), false, true, () =>
+            panel.Children.Add(BuildSubmenuItem(null, IconClock, Localizer.Get(lang, keys[i]), false, true, () =>
             {
                 HideMenu();
                 _host.StartQuickReminder(mins);
             }));
         }
 
-        panel.Children.Add(BuildSubmenuItem(null, "✎", Localizer.Get(lang, "TrayQuickCustom"), false, true, () =>
+        panel.Children.Add(BuildSubmenuItem(null, "M3,17.25 V21 H6.75 L17.81,9.94 L14.06,6.19 L3,17.25 Z M20.71,7.04 C21.1,6.65 21.1,6.02 20.71,5.63 L18.37,3.29 C17.98,2.9 17.35,2.9 16.96,3.29 L15.13,5.12 L18.88,8.87 L20.71,7.04 Z", Localizer.Get(lang, "TrayQuickCustom"), false, true, () =>
         {
             HideMenu();
             _openQuickReminderAction();
@@ -920,16 +962,26 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
         }
         else if (!string.IsNullOrWhiteSpace(glyph))
         {
-            TextBlock icon = new()
+            if (glyph.StartsWith("M", StringComparison.Ordinal) && glyph.Contains(',', StringComparison.Ordinal))
             {
-                Text = glyph,
-                FontSize = 12.5,
-                Width = 20,
-                Foreground = (MediaBrush)Resources["TextSecondaryBrush"],
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 4, 0)
-            };
-            grid.Children.Add(icon);
+                FrameworkElement vec = CreateVectorIcon(glyph, (MediaBrush)Resources["TextSecondaryBrush"], 13);
+                vec.Margin = new Thickness(2, 0, 7, 0);
+                vec.VerticalAlignment = VerticalAlignment.Center;
+                grid.Children.Add(vec);
+            }
+            else
+            {
+                TextBlock icon = new()
+                {
+                    Text = glyph,
+                    FontSize = 12.5,
+                    Width = 20,
+                    Foreground = (MediaBrush)Resources["TextSecondaryBrush"],
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 4, 0)
+                };
+                grid.Children.Add(icon);
+            }
         }
 
         TextBlock label = new()
@@ -1106,13 +1158,37 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
         return m;
     }
 
+    private static FrameworkElement CreateVectorIcon(string pathData, MediaBrush fill, double size)
+    {
+        System.Windows.Shapes.Path vector = new()
+        {
+            Data = Geometry.Parse(pathData),
+            Fill = fill,
+            Stretch = Stretch.Uniform,
+            Width = size,
+            Height = size,
+            SnapsToDevicePixels = true
+        };
+        return vector;
+    }
+
     private void PlayRevealAnimation()
     {
-        DoubleAnimation fade = new(0.0, 1.0, TimeSpan.FromMilliseconds(110))
+        // Animate inner content rather than Window.Opacity so Win11 DWM Acrylic backdrop stays active.
+        DoubleAnimation contentFade = new(0.25, 1.0, TimeSpan.FromMilliseconds(115))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         };
-        BeginAnimation(OpacityProperty, fade);
+        _rootStack.BeginAnimation(OpacityProperty, contentFade);
+
+        if (_rootStack.RenderTransform is TranslateTransform shift)
+        {
+            DoubleAnimation slideUp = new(6.0, 0.0, TimeSpan.FromMilliseconds(130))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+            };
+            shift.BeginAnimation(TranslateTransform.YProperty, slideUp);
+        }
     }
 
     private void OnDeactivateCheckRequested()
@@ -1213,6 +1289,15 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
             Width = SubmenuWidthDip;
             Background = new SolidColorBrush(MediaColor.FromArgb(1, 0, 0, 0));
 
+            WindowChrome.SetWindowChrome(this, new WindowChrome
+            {
+                CaptionHeight = 0,
+                ResizeBorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(12),
+                GlassFrameThickness = new Thickness(0),
+                UseAeroCaptionButtons = false
+            });
+
             Resources.MergedDictionaries.Add(new ResourceDictionary
             {
                 Source = new Uri("/DeskMate.App;component/UI/LiquidGlassResources.xaml", UriKind.RelativeOrAbsolute)
@@ -1223,15 +1308,15 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
             {
                 Width = SubmenuWidthDip,
                 Padding = new Thickness(8),
+                CornerRadius = new CornerRadius(8),
                 Child = _stack
             };
             Content = _shell;
 
             SourceInitialized += (_, _) =>
             {
-                nint hwnd = new WindowInteropHelper(this).Handle;
                 bool dark = DwmThemeHelper.IsWindowsDarkMode();
-                bool liveBlur = DwmThemeHelper.TryEnableLiquidGlassBackdrop(hwnd, dark, useAcrylic: true, suppressSystemBorder: true);
+                bool liveBlur = LiquidGlassTheme.EnableWindowAcrylicComposition(this, dark);
                 ApplyTheme(dark, liveBlur);
             };
 
@@ -1256,9 +1341,7 @@ internal sealed class LiquidGlassContextMenu : Window, IDisposable
 
         public void SyncTheme(bool dark)
         {
-            nint hwnd = new WindowInteropHelper(this).Handle;
-            bool liveBlur = hwnd != nint.Zero &&
-                            DwmThemeHelper.TryEnableLiquidGlassBackdrop(hwnd, dark, useAcrylic: true, suppressSystemBorder: true);
+            bool liveBlur = LiquidGlassTheme.EnableWindowAcrylicComposition(this, dark);
             ApplyTheme(dark, liveBlur);
         }
 

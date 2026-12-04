@@ -13,7 +13,7 @@
         Background="#01000000"
         Foreground="{DynamicResource TextPrimaryBrush}">
   <WindowChrome.WindowChrome>
-    <WindowChrome CaptionHeight="54"
+    <WindowChrome CaptionHeight="72"
                   ResizeBorderThickness="6"
                   CornerRadius="20"
                   GlassFrameThickness="0"

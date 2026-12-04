@@ -8,15 +8,11 @@ using MediaColor = System.Windows.Media.Color;
 namespace DeskMate.App.UI;
 
 /// <summary>
-/// Centralizes iOS 26 / Windows 11 Liquid Glass palette generation, specular rim brushes,
-/// and DWM Acrylic native blur backdrop attachment across all DeskMate WPF windows.
+/// Centralizes Apple iOS 26 / Windows 11 Liquid Glass palette generation, subtle meniscus sheen,
+/// asymmetrical specular rim brushes, and DWM Acrylic backdrop attachment.
 /// </summary>
 internal static class LiquidGlassTheme
 {
-    /// <summary>
-    /// Attaches DWM Liquid Glass Acrylic backdrop, corner rounding, and live theme overrides to a WPF window
-    /// safely after <c>InitializeComponent()</c>.
-    /// </summary>
     public static void AttachWindow(Window window)
     {
         ArgumentNullException.ThrowIfNull(window);
@@ -27,69 +23,89 @@ internal static class LiquidGlassTheme
         window.SourceInitialized += (_, _) =>
         {
             nint hwnd = new WindowInteropHelper(window).Handle;
+            if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is HwndTarget target)
+            {
+                target.BackgroundColor = MediaColor.FromArgb(0, 0, 0, 0);
+            }
+
             bool nowDark = DwmThemeHelper.IsWindowsDarkMode();
             bool liveBlur = DwmThemeHelper.TryEnableLiquidGlassBackdrop(hwnd, nowDark, useAcrylic: true);
             ApplyPalette(window.Resources, nowDark, liveBlur);
         };
     }
 
-    /// <summary>
-    /// Applies cohesive Dark or Light Liquid Glass brushes to an existing <see cref="ResourceDictionary"/>.
-    /// When <paramref name="hasLiveNativeBackdrop"/> is true, outer window veils drop opacity so real desktop wallpaper blurs through cleanly.
-    /// </summary>
+    public static bool EnableWindowAcrylicComposition(Window window, bool dark)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+
+        nint hwnd = new WindowInteropHelper(window).Handle;
+        if (hwnd == nint.Zero)
+        {
+            return false;
+        }
+
+        if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is HwndTarget target)
+        {
+            target.BackgroundColor = MediaColor.FromArgb(0, 0, 0, 0);
+        }
+
+        return DwmThemeHelper.TryEnableLiquidGlassBackdrop(hwnd, dark, useAcrylic: true, suppressSystemBorder: true);
+    }
+
     public static void ApplyPalette(ResourceDictionary resources, bool dark, bool hasLiveNativeBackdrop)
     {
         ArgumentNullException.ThrowIfNull(resources);
 
         if (dark)
         {
+            // Deep obsidian optical tint so blurred wallpaper glows gently without milky fog glare.
             resources["AppBgBrush"] = hasLiveNativeBackdrop
-                ? CreateLinear(MediaColor.FromArgb(156, 16, 21, 34), MediaColor.FromArgb(182, 22, 28, 44))
-                : CreateLinear(MediaColor.FromRgb(16, 21, 34), MediaColor.FromRgb(25, 33, 52));
-            resources["SidebarBgBrush"] = CreateSolid(108, 28, 35, 50);
-            resources["CardBgBrush"] = CreateSolid(hasLiveNativeBackdrop ? (byte)112 : (byte)196, 33, 41, 58);
-            resources["SubtleTileBgBrush"] = CreateSolid(128, 24, 30, 44);
-            resources["PillBgBrush"] = CreateSolid(126, 46, 56, 78);
-            resources["PillHoverBrush"] = CreateSolid(172, 66, 82, 114);
-            resources["InputBgBrush"] = CreateSolid(180, 26, 33, 48);
-            resources["InputBorderBrush"] = CreateSolid(115, 116, 138, 178);
-            resources["DividerBrush"] = CreateSolid(48, 255, 255, 255);
-            resources["SwitchTrackOffBrush"] = CreateSolid(98, 148, 163, 194);
-            resources["CardBorderBrush"] = CreateSolid(108, 108, 128, 166);
+                ? CreateLinear(MediaColor.FromArgb(142, 10, 14, 24), MediaColor.FromArgb(164, 14, 19, 32))
+                : CreateLinear(MediaColor.FromRgb(14, 18, 28), MediaColor.FromRgb(20, 26, 40));
+            resources["SidebarBgBrush"] = CreateSolid(92, 16, 22, 34);
+            resources["CardBgBrush"] = CreateSolid(hasLiveNativeBackdrop ? (byte)86 : (byte)184, 18, 24, 38);
+            resources["SubtleTileBgBrush"] = CreateSolid(104, 12, 17, 28);
+            resources["PillBgBrush"] = CreateSolid(108, 30, 40, 58);
+            resources["PillHoverBrush"] = CreateSolid(152, 46, 62, 88);
+            resources["InputBgBrush"] = CreateSolid(168, 16, 22, 34);
+            resources["InputBorderBrush"] = CreateSolid(88, 118, 146, 188);
+            resources["DividerBrush"] = CreateSolid(38, 255, 255, 255);
+            resources["SwitchTrackOffBrush"] = CreateSolid(96, 130, 148, 178);
+            resources["CardBorderBrush"] = CreateSolid(72, 140, 168, 210);
             resources["TextPrimaryBrush"] = CreateSolid(255, 244, 247, 252);
-            resources["TextSecondaryBrush"] = CreateSolid(255, 166, 180, 204);
-            resources["AccentBrush"] = CreateSolid(255, 10, 132, 255);
-            resources["AccentSoftBrush"] = CreateSolid(78, 10, 132, 255);
+            resources["TextSecondaryBrush"] = CreateSolid(255, 168, 182, 206);
+            resources["AccentBrush"] = CreateSolid(255, 36, 128, 240);
+            resources["AccentSoftBrush"] = CreateSolid(68, 24, 118, 232);
             resources["SuccessBrush"] = CreateSolid(255, 48, 209, 88);
-            resources["DangerBrush"] = CreateSolid(255, 255, 69, 58);
+            resources["DangerBrush"] = CreateSolid(255, 255, 92, 84);
             resources["CardSpecularBrush"] = CreateSpecularRim(dark: true);
             resources["SurfaceHighlightBrush"] = CreateSurfaceHighlight(dark: true);
-            resources["AccentGradientBrush"] = CreateLinear(MediaColor.FromRgb(56, 166, 255), MediaColor.FromRgb(0, 114, 245));
+            resources["AccentGradientBrush"] = CreateLinear(MediaColor.FromArgb(228, 26, 116, 232), MediaColor.FromArgb(236, 10, 82, 194));
         }
         else
         {
             resources["AppBgBrush"] = hasLiveNativeBackdrop
-                ? CreateLinear(MediaColor.FromArgb(168, 232, 242, 255), MediaColor.FromArgb(196, 246, 250, 255))
-                : CreateLinear(MediaColor.FromRgb(234, 242, 253), MediaColor.FromRgb(246, 250, 255));
-            resources["SidebarBgBrush"] = CreateSolid(168, 255, 255, 255);
-            resources["CardBgBrush"] = CreateSolid(hasLiveNativeBackdrop ? (byte)176 : (byte)228, 255, 255, 255);
-            resources["SubtleTileBgBrush"] = CreateSolid(135, 230, 239, 252);
-            resources["PillBgBrush"] = CreateSolid(172, 255, 255, 255);
-            resources["PillHoverBrush"] = CreateSolid(224, 236, 245, 255);
-            resources["InputBgBrush"] = CreateSolid(224, 255, 255, 255);
-            resources["InputBorderBrush"] = CreateSolid(95, 138, 162, 198);
-            resources["DividerBrush"] = CreateSolid(36, 15, 23, 42);
-            resources["SwitchTrackOffBrush"] = CreateSolid(76, 71, 85, 105);
-            resources["CardBorderBrush"] = CreateSolid(128, 180, 200, 228);
+                ? CreateLinear(MediaColor.FromArgb(148, 226, 236, 250), MediaColor.FromArgb(174, 242, 248, 255))
+                : CreateLinear(MediaColor.FromRgb(230, 239, 252), MediaColor.FromRgb(244, 248, 254));
+            resources["SidebarBgBrush"] = CreateSolid(140, 252, 254, 255);
+            resources["CardBgBrush"] = CreateSolid(hasLiveNativeBackdrop ? (byte)146 : (byte)220, 254, 255, 255);
+            resources["SubtleTileBgBrush"] = CreateSolid(120, 222, 233, 248);
+            resources["PillBgBrush"] = CreateSolid(148, 255, 255, 255);
+            resources["PillHoverBrush"] = CreateSolid(204, 230, 241, 255);
+            resources["InputBgBrush"] = CreateSolid(216, 255, 255, 255);
+            resources["InputBorderBrush"] = CreateSolid(86, 124, 152, 190);
+            resources["DividerBrush"] = CreateSolid(28, 15, 23, 42);
+            resources["SwitchTrackOffBrush"] = CreateSolid(78, 71, 85, 105);
+            resources["CardBorderBrush"] = CreateSolid(112, 160, 186, 220);
             resources["TextPrimaryBrush"] = CreateSolid(255, 15, 23, 42);
-            resources["TextSecondaryBrush"] = CreateSolid(255, 82, 96, 116);
-            resources["AccentBrush"] = CreateSolid(255, 0, 122, 255);
-            resources["AccentSoftBrush"] = CreateSolid(42, 0, 122, 255);
-            resources["SuccessBrush"] = CreateSolid(255, 36, 180, 80);
-            resources["DangerBrush"] = CreateSolid(255, 239, 68, 68);
+            resources["TextSecondaryBrush"] = CreateSolid(255, 71, 85, 105);
+            resources["AccentBrush"] = CreateSolid(255, 11, 94, 215);
+            resources["AccentSoftBrush"] = CreateSolid(38, 11, 94, 215);
+            resources["SuccessBrush"] = CreateSolid(255, 31, 157, 72);
+            resources["DangerBrush"] = CreateSolid(255, 220, 38, 38);
             resources["CardSpecularBrush"] = CreateSpecularRim(dark: false);
             resources["SurfaceHighlightBrush"] = CreateSurfaceHighlight(dark: false);
-            resources["AccentGradientBrush"] = CreateLinear(MediaColor.FromRgb(58, 165, 255), MediaColor.FromRgb(0, 110, 240));
+            resources["AccentGradientBrush"] = CreateLinear(MediaColor.FromArgb(236, 25, 115, 232), MediaColor.FromArgb(245, 7, 76, 182));
         }
     }
 
@@ -116,17 +132,18 @@ internal static class LiquidGlassTheme
         };
         if (dark)
         {
-            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(104, 255, 255, 255), 0.0));
-            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(42, 255, 255, 255), 0.28));
-            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(22, 136, 178, 255), 0.72));
-            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(62, 148, 194, 255), 1.0));
+            // Razor-thin liquid lens catchlight on top-left corner fading sharply into faint smoked glass edges.
+            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(118, 255, 255, 255), 0.0));
+            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(30, 255, 255, 255), 0.22));
+            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(16, 130, 170, 235), 0.78));
+            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(52, 160, 200, 255), 1.0));
         }
         else
         {
-            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(236, 255, 255, 255), 0.0));
-            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(118, 255, 255, 255), 0.28));
-            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(64, 164, 192, 232), 0.72));
-            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(148, 255, 255, 255), 1.0));
+            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(228, 255, 255, 255), 0.0));
+            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(88, 255, 255, 255), 0.22));
+            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(46, 148, 178, 224), 0.78));
+            brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(132, 255, 255, 255), 1.0));
         }
         brush.Freeze();
         return brush;
@@ -139,8 +156,8 @@ internal static class LiquidGlassTheme
             StartPoint = new System.Windows.Point(0, 0),
             EndPoint = new System.Windows.Point(0, 1)
         };
-        brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(dark ? (byte)36 : (byte)76, 255, 255, 255), 0.0));
-        brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(dark ? (byte)8 : (byte)14, 255, 255, 255), 0.45));
+        brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(dark ? (byte)28 : (byte)54, 255, 255, 255), 0.0));
+        brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(dark ? (byte)4 : (byte)8, 255, 255, 255), 0.24));
         brush.GradientStops.Add(new GradientStop(MediaColor.FromArgb(0, 255, 255, 255), 1.0));
         brush.Freeze();
         return brush;

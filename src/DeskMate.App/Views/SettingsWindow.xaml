@@ -13,7 +13,7 @@
         Background="#01000000"
         Foreground="{DynamicResource TextPrimaryBrush}">
   <WindowChrome.WindowChrome>
-    <WindowChrome CaptionHeight="44"
+    <WindowChrome CaptionHeight="38"
                   ResizeBorderThickness="6"
                   CornerRadius="20"
                   GlassFrameThickness="0"
@@ -31,24 +31,19 @@
           TextElement.Foreground="{DynamicResource TextPrimaryBrush}">
     <Grid>
       <Grid.RowDefinitions>
-        <RowDefinition Height="44" />
+        <RowDefinition Height="36" />
         <RowDefinition Height="*" />
       </Grid.RowDefinitions>
 
-      <!-- Custom Frameless Glass Title Bar -->
-      <Grid Grid.Row="0" Margin="18,6,14,0">
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Border Width="10"
-                  Height="10"
-                  CornerRadius="5"
-                  Background="{DynamicResource AccentGradientBrush}"
-                  Margin="0,0,9,0" />
-          <TextBlock Text="DeskMate"
-                     FontSize="13.5"
-                     FontWeight="SemiBold"
-                     Foreground="{DynamicResource TextPrimaryBrush}"
-                     VerticalAlignment="Center" />
-        </StackPanel>
+      <!-- Minimal Frameless Drag Bar (iOS Sheet Grabber + Right Glass Window Controls) -->
+      <Grid Grid.Row="0" Margin="16,0,14,0">
+        <Border Width="44"
+                Height="4"
+                CornerRadius="2"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Background="{DynamicResource SwitchTrackOffBrush}"
+                Opacity="0.85" />
 
         <StackPanel Orientation="Horizontal"
                     HorizontalAlignment="Right"
@@ -76,11 +71,19 @@
                 BorderBrush="{DynamicResource CardSpecularBrush}"
                 BorderThickness="1"
                 CornerRadius="20"
-                Margin="14,6,0,14"
+                Margin="16,2,0,16"
                 Padding="14,18">
           <DockPanel LastChildFill="True">
             <StackPanel DockPanel.Dock="Top" Margin="6,0,6,18">
-              <TextBlock Text="DeskMate" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Width="9"
+                        Height="9"
+                        CornerRadius="4.5"
+                        Background="{DynamicResource AccentGradientBrush}"
+                        VerticalAlignment="Center"
+                        Margin="0,1,8,0" />
+                <TextBlock Text="DeskMate" FontSize="21" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+              </StackPanel>
               <TextBlock x:Name="SubtitleText" TextWrapping="Wrap" FontSize="11.5" Margin="0,4,0,0" Foreground="{DynamicResource TextSecondaryBrush}" />
             </StackPanel>
 
@@ -107,7 +110,7 @@
         </Border>
 
         <!-- Main Scrollable Content -->
-        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="22,8,22,20">
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="20,2,22,20">
       <Grid>
         <!-- Page 0: Characters -->
         <StackPanel x:Name="CharactersPage" Visibility="Visible">

@@ -10,9 +10,9 @@
     <Product>DeskMate</Product>
     <Authors>Leoth01O2</Authors>
     <Copyright>Copyright (c) 2026 Leoth01O2</Copyright>
-    <Version>1.14.0</Version>
-    <AssemblyVersion>1.14.0.0</AssemblyVersion>
-    <FileVersion>1.14.0.0</FileVersion>
+    <Version>1.14.1</Version>
+    <AssemblyVersion>1.14.1.0</AssemblyVersion>
+    <FileVersion>1.14.1.0</FileVersion>
     <NeutralLanguage>en-US</NeutralLanguage>
   </PropertyGroup>
 </Project>

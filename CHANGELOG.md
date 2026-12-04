@@ -2,6 +2,14 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.14.1] - 2026-12-05
+
+### Fixed
+- **Liquid Glass Visual Refinement & Real Context-Menu Acrylic:**
+  - Replaced glaring neon sky-cyan button/tile gradients with deeper, soothing cobalt-sapphire translucent glass fills (`#1A74E8 -> #0A52C2`), darkened smoked optical base tints so bright wallpapers remain calm without milky fog glare, and sharpened diagonal specular catchlight edges to a subtle top-left corner glint (`CardSpecularBrush` + `SurfaceHighlightBrush`).
+  - Removed the redundant misaligned top `DeskMate` caption label in `SettingsWindow` (replacing it with a centered iPadOS-style glass drag grabber pill aligned symmetrically with the floating Minimize/Close capsules and `DeskMate` sidebar brand).
+  - Fixed `LiquidGlassContextMenu` and `GlassSubmenuWindow` rendering solid grey instead of live Windows 11 Acrylic blur by attaching `WindowChrome`, clearing `HwndTarget.BackgroundColor`, and keeping `Window.Opacity` at `1.0` (animating inner content transform/opacity instead), while replacing black system emoji characters on dark glass with crisp theme-adaptive vector `Path` icons.
+
 ## [1.14.0] - 2026-12-05
 
 ### Added & Changed

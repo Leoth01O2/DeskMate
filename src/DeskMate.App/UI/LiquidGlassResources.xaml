@@ -1,50 +1,53 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-  <!-- Base Fallback Light Liquid Glass Palette (dynamically overridden per Dark/Light + DWM Acrylic) -->
+  <!-- Base Fallback Light Liquid Glass Palette (dynamically refined per Dark/Light + Win11 Acrylic) -->
   <LinearGradientBrush x:Key="AppBgBrush" StartPoint="0,0" EndPoint="1,1">
-    <GradientStop Color="#EAF2FD" Offset="0" />
-    <GradientStop Color="#F6F9FF" Offset="0.55" />
-    <GradientStop Color="#EDF4FC" Offset="1" />
+    <GradientStop Color="#E8F0FB" Offset="0" />
+    <GradientStop Color="#F3F7FD" Offset="0.55" />
+    <GradientStop Color="#EAF2FC" Offset="1" />
   </LinearGradientBrush>
 
-  <SolidColorBrush x:Key="SidebarBgBrush" Color="#B8FFFFFF" />
-  <SolidColorBrush x:Key="CardBgBrush" Color="#CCFFFFFF" />
-  <SolidColorBrush x:Key="SubtleTileBgBrush" Color="#7AE8F0FA" />
-  <SolidColorBrush x:Key="PillBgBrush" Color="#9EFFFFFF" />
-  <SolidColorBrush x:Key="PillHoverBrush" Color="#D6EEF5FF" />
-  <SolidColorBrush x:Key="InputBgBrush" Color="#DBFFFFFF" />
-  <SolidColorBrush x:Key="InputBorderBrush" Color="#5590A8C8" />
-  <SolidColorBrush x:Key="DividerBrush" Color="#240F172A" />
-  <SolidColorBrush x:Key="SwitchTrackOffBrush" Color="#34475569" />
-  <SolidColorBrush x:Key="CardBorderBrush" Color="#74B9CCE6" />
+  <SolidColorBrush x:Key="SidebarBgBrush" Color="#9EFFFFFF" />
+  <SolidColorBrush x:Key="CardBgBrush" Color="#B0FFFFFF" />
+  <SolidColorBrush x:Key="SubtleTileBgBrush" Color="#68DCE8F8" />
+  <SolidColorBrush x:Key="PillBgBrush" Color="#92FFFFFF" />
+  <SolidColorBrush x:Key="PillHoverBrush" Color="#C8E4EFFD" />
+  <SolidColorBrush x:Key="InputBgBrush" Color="#CCFFFFFF" />
+  <SolidColorBrush x:Key="InputBorderBrush" Color="#507A96BD" />
+  <SolidColorBrush x:Key="DividerBrush" Color="#1C0F172A" />
+  <SolidColorBrush x:Key="SwitchTrackOffBrush" Color="#38475569" />
+  <SolidColorBrush x:Key="CardBorderBrush" Color="#5698B4DA" />
   <SolidColorBrush x:Key="TextPrimaryBrush" Color="#0F172A" />
-  <SolidColorBrush x:Key="TextSecondaryBrush" Color="#526074" />
-  <SolidColorBrush x:Key="AccentBrush" Color="#007AFF" />
-  <SolidColorBrush x:Key="AccentSoftBrush" Color="#28007AFF" />
-  <SolidColorBrush x:Key="SuccessBrush" Color="#24B450" />
-  <SolidColorBrush x:Key="DangerBrush" Color="#EF4444" />
+  <SolidColorBrush x:Key="TextSecondaryBrush" Color="#475569" />
+  <SolidColorBrush x:Key="AccentBrush" Color="#0A66D8" />
+  <SolidColorBrush x:Key="AccentSoftBrush" Color="#240A66D8" />
+  <SolidColorBrush x:Key="SuccessBrush" Color="#1F9D48" />
+  <SolidColorBrush x:Key="DangerBrush" Color="#DC2626" />
 
+  <!-- Subtle diagonal optical catchlight edge (bright glint at corners, translucent mid-edge) -->
   <LinearGradientBrush x:Key="CardSpecularBrush" StartPoint="0,0" EndPoint="1,1">
-    <GradientStop Color="#ECFFFFFF" Offset="0" />
-    <GradientStop Color="#70FFFFFF" Offset="0.28" />
-    <GradientStop Color="#3CA4C0E8" Offset="0.72" />
-    <GradientStop Color="#8EFFFFFF" Offset="1" />
+    <GradientStop Color="#C8FFFFFF" Offset="0" />
+    <GradientStop Color="#38FFFFFF" Offset="0.22" />
+    <GradientStop Color="#147DA2D8" Offset="0.76" />
+    <GradientStop Color="#66FFFFFF" Offset="1" />
   </LinearGradientBrush>
 
+  <!-- Subtle curved lens meniscus sheen on top ~22% of glass surfaces -->
   <LinearGradientBrush x:Key="SurfaceHighlightBrush" StartPoint="0,0" EndPoint="0,1">
-    <GradientStop Color="#44FFFFFF" Offset="0" />
-    <GradientStop Color="#0BFFFFFF" Offset="0.48" />
+    <GradientStop Color="#32FFFFFF" Offset="0" />
+    <GradientStop Color="#06FFFFFF" Offset="0.26" />
     <GradientStop Color="#00FFFFFF" Offset="1" />
   </LinearGradientBrush>
 
+  <!-- Calm jewel-toned cobalt sapphire glass fill (high contrast, zero glaring neon cyan) -->
   <LinearGradientBrush x:Key="AccentGradientBrush" StartPoint="0,0" EndPoint="1,1">
-    <GradientStop Color="#3AA5FF" Offset="0" />
-    <GradientStop Color="#007AFF" Offset="0.58" />
-    <GradientStop Color="#005CE0" Offset="1" />
+    <GradientStop Color="#1973E8" Offset="0" />
+    <GradientStop Color="#0B5ED7" Offset="0.58" />
+    <GradientStop Color="#0748B0" Offset="1" />
   </LinearGradientBrush>
 
-  <!-- Concentric Liquid Glass Section Card -->
+  <!-- Concentric Liquid Glass Card with delicate inner meniscus highlight -->
   <Style x:Key="CardStyle" TargetType="Border">
     <Setter Property="Background" Value="{DynamicResource CardBgBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CardSpecularBrush}" />
@@ -91,13 +94,13 @@
     </Setter>
   </Style>
 
-  <!-- Primary Glowing Glass Capsule Button -->
+  <!-- Primary Calm Sapphire Glass Capsule Button -->
   <Style x:Key="PrimaryButtonStyle" TargetType="Button">
     <Setter Property="Background" Value="{DynamicResource AccentGradientBrush}" />
     <Setter Property="Foreground" Value="White" />
     <Setter Property="Padding" Value="16,8" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BorderBrush" Value="#68FFFFFF" />
+    <Setter Property="BorderBrush" Value="{DynamicResource CardSpecularBrush}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
@@ -117,13 +120,13 @@
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Root" Property="Opacity" Value="0.92" />
+              <Setter TargetName="Root" Property="Opacity" Value="0.90" />
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
-              <Setter TargetName="Root" Property="Opacity" Value="0.82" />
+              <Setter TargetName="Root" Property="Opacity" Value="0.78" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
-              <Setter TargetName="Root" Property="Opacity" Value="0.48" />
+              <Setter TargetName="Root" Property="Opacity" Value="0.50" />
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -148,9 +151,12 @@
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
                   CornerRadius="15"
-                  Padding="{TemplateBinding Padding}"
                   SnapsToDevicePixels="True">
-            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Border Background="{DynamicResource SurfaceHighlightBrush}"
+                    CornerRadius="14"
+                    Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
@@ -170,13 +176,13 @@
 
   <!-- Compact Window Chrome Caption Button (Minimize / Close) -->
   <Style x:Key="ChromeButtonStyle" TargetType="Button">
-    <Setter Property="Width" Value="30" />
-    <Setter Property="Height" Value="30" />
+    <Setter Property="Width" Value="28" />
+    <Setter Property="Height" Value="28" />
     <Setter Property="Background" Value="{DynamicResource PillBgBrush}" />
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource CardSpecularBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="11.5" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <Setter.Value>
@@ -185,7 +191,7 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
-                  CornerRadius="15">
+                  CornerRadius="14">
             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
           </Border>
           <ControlTemplate.Triggers>
@@ -490,8 +496,8 @@
 
   <!-- Minimal Translucent Capsule ScrollBar -->
   <Style TargetType="ScrollBar">
-    <Setter Property="Width" Value="8" />
-    <Setter Property="MinWidth" Value="8" />
+    <Setter Property="Width" Value="7" />
+    <Setter Property="MinWidth" Value="7" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="Template">
       <Setter.Value>
@@ -503,7 +509,7 @@
                   <Thumb.Template>
                     <ControlTemplate TargetType="Thumb">
                       <Border Background="{DynamicResource SwitchTrackOffBrush}"
-                              CornerRadius="4"
+                              CornerRadius="3.5"
                               Margin="1,2" />
                     </ControlTemplate>
                   </Thumb.Template>
