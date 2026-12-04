@@ -113,3 +113,21 @@ public enum DialogueCategory
     /// <summary>Break reminder prompt.</summary>
     BreakReminder = 5
 }
+
+/// <summary>
+/// Distinct ways the pet physically interacts with the OS mouse cursor.
+/// </summary>
+public enum CursorInteractionStyle
+{
+    /// <summary>Not currently interacting with the cursor.</summary>
+    None = 0,
+
+    /// <summary>Pet holds and drags/carries the cursor along while walking.</summary>
+    Carry = 1,
+
+    /// <summary>Pet briefly shoves the cursor forward so it glides on momentum while the pet watches.</summary>
+    ShoveSlide = 2,
+
+    /// <summary>Pet grabs and flings the cursor on a gravity arc bouncing across the work area.</summary>
+    ThrowArc = 3
+}

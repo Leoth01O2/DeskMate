@@ -791,4 +791,173 @@ public sealed class PetStateMachineTests
         Assert.True(caughtInAir);
         Assert.True(curY > 750);
     }
+
+    [Fact]
+    public void CursorControl_ShoveSlideGlidesAfterPetStops()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new()
+        {
+            MovementMode = MovementMode.FreeRoam,
+            EnableGravity = true,
+            EnableCursorPlay = true,
+            EnableCursorControl = true
+        };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource { FixedDouble = 0.45 });
+
+        fsm.PlaceAt(300, monitor.WorkArea.Bottom, facingRight: true, monitor);
+        CursorSnapshot restingCursor = new(325, monitor.WorkArea.Bottom - 40, SpeedPxPerSec: 0, IsValid: true);
+
+        for (int i = 0; i < 20 && !fsm.IsControllingCursor; i++)
+        {
+            fsm.Step(0.05, monitor, cursor: restingCursor);
+        }
+
+        Assert.True(fsm.IsControllingCursor);
+        Assert.Equal(CursorInteractionStyle.ShoveSlide, fsm.ActiveCursorStyle);
+
+        double curX = fsm.DesiredCursorPosition!.Value.X;
+        double curY = fsm.DesiredCursorPosition.Value.Y;
+
+        // Advance through windup (0.28s) until the pet shoves off and stands watching in Happy/Action.
+        for (int i = 0; i < 20 && fsm.State == PetState.Walk; i++)
+        {
+            CursorSnapshot follow = new(curX, curY, SpeedPxPerSec: 0, IsValid: true, AnyButtonDown: false, UserExternalDeltaPx: 0);
+            fsm.Step(0.025, monitor, cursor: follow);
+            if (fsm.DesiredCursorPosition is (double nx, double ny))
+            {
+                curX = nx;
+                curY = ny;
+            }
+        }
+
+        Assert.True(fsm.IsControllingCursor);
+        Assert.True(fsm.State is PetState.Happy or PetState.Action);
+        double petStopX = fsm.BottomCenterX;
+        double releaseX = curX;
+
+        // While the pet stands still, the shoved cursor glides independently on momentum across the desktop.
+        for (int i = 0; i < 35 && fsm.IsControllingCursor; i++)
+        {
+            CursorSnapshot follow = new(curX, curY, SpeedPxPerSec: 0, IsValid: true, AnyButtonDown: false, UserExternalDeltaPx: 0);
+            fsm.Step(0.025, monitor, cursor: follow);
+            if (fsm.DesiredCursorPosition is (double nx, double ny))
+            {
+                curX = nx;
+                curY = ny;
+            }
+        }
+
+        Assert.InRange(Math.Abs(fsm.BottomCenterX - petStopX), 0, 1.0);
+        Assert.True(curX - releaseX >= 260.0);
+    }
+
+    [Fact]
+    public void CursorControl_ThrowArcLaunchesParabolicBounceAndCanAbortMidFlight()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new()
+        {
+            MovementMode = MovementMode.FreeRoam,
+            EnableGravity = true,
+            EnableCursorPlay = true,
+            EnableCursorControl = true
+        };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource { FixedDouble = 0.20 });
+
+        fsm.PlaceAt(300, monitor.WorkArea.Bottom, facingRight: true, monitor);
+        CursorSnapshot restingCursor = new(325, monitor.WorkArea.Bottom - 40, SpeedPxPerSec: 0, IsValid: true);
+
+        for (int i = 0; i < 20 && !fsm.IsControllingCursor; i++)
+        {
+            fsm.Step(0.05, monitor, cursor: restingCursor);
+        }
+
+        Assert.True(fsm.IsControllingCursor);
+        Assert.Equal(CursorInteractionStyle.ThrowArc, fsm.ActiveCursorStyle);
+
+        double curX = fsm.DesiredCursorPosition!.Value.X;
+        double curY = fsm.DesiredCursorPosition.Value.Y;
+
+        for (int i = 0; i < 20 && fsm.State == PetState.Walk; i++)
+        {
+            CursorSnapshot follow = new(curX, curY, SpeedPxPerSec: 0, IsValid: true, AnyButtonDown: false, UserExternalDeltaPx: 0);
+            fsm.Step(0.025, monitor, cursor: follow);
+            if (fsm.DesiredCursorPosition is (double nx, double ny))
+            {
+                curX = nx;
+                curY = ny;
+            }
+        }
+
+        Assert.True(fsm.IsControllingCursor);
+        Assert.True(fsm.State is PetState.Happy or PetState.Action);
+        double launchStartX = curX;
+        double launchStartY = curY;
+        double minY = curY;
+
+        for (int i = 0; i < 12 && fsm.IsControllingCursor; i++)
+        {
+            CursorSnapshot follow = new(curX, curY, SpeedPxPerSec: 0, IsValid: true, AnyButtonDown: false, UserExternalDeltaPx: 0);
+            fsm.Step(0.025, monitor, cursor: follow);
+            if (fsm.DesiredCursorPosition is (double nx, double ny))
+            {
+                curX = nx;
+                curY = ny;
+                minY = Math.Min(minY, ny);
+            }
+        }
+
+        Assert.True(minY < launchStartY - 80.0);
+        Assert.True(curX > launchStartX + 200.0);
+
+        // User grabbing or moving the mouse mid-flight must cancel immediately and startle the pet.
+        CursorSnapshot interceptCursor = new(curX, curY, SpeedPxPerSec: 1500, IsValid: true, AnyButtonDown: false, UserExternalDeltaPx: 25.0);
+        fsm.Step(0.025, monitor, cursor: interceptCursor);
+
+        Assert.False(fsm.IsControllingCursor);
+        Assert.Equal(CursorInteractionStyle.None, fsm.ActiveCursorStyle);
+        Assert.Null(fsm.DesiredCursorPosition);
+        Assert.Equal(PetState.Surprised, fsm.State);
+    }
+
+    [Fact]
+    public void CursorControl_CarryWalksWithCursorAttached()
+    {
+        MonitorDescriptor monitor = TestFixtures.PrimaryMonitor1080();
+        AppSettings settings = new()
+        {
+            MovementMode = MovementMode.FreeRoam,
+            EnableGravity = true,
+            EnableCursorPlay = true,
+            EnableCursorControl = true
+        };
+        PetStateMachine fsm = new(TestFixtures.CreateSampleManifest(), settings, monitor, new FakeRandomSource { FixedDouble = 0.85 });
+
+        fsm.PlaceAt(300, monitor.WorkArea.Bottom, facingRight: true, monitor);
+        CursorSnapshot restingCursor = new(325, monitor.WorkArea.Bottom - 40, SpeedPxPerSec: 0, IsValid: true);
+
+        for (int i = 0; i < 20 && !fsm.IsControllingCursor; i++)
+        {
+            fsm.Step(0.05, monitor, cursor: restingCursor);
+        }
+
+        Assert.True(fsm.IsControllingCursor);
+        Assert.Equal(CursorInteractionStyle.Carry, fsm.ActiveCursorStyle);
+
+        double curX = fsm.DesiredCursorPosition!.Value.X;
+        double curY = fsm.DesiredCursorPosition.Value.Y;
+
+        for (int i = 0; i < 20; i++)
+        {
+            CursorSnapshot follow = new(curX, curY, SpeedPxPerSec: 0, IsValid: true, AnyButtonDown: false, UserExternalDeltaPx: 0);
+            fsm.Step(0.025, monitor, cursor: follow);
+            curX = fsm.DesiredCursorPosition!.Value.X;
+            curY = fsm.DesiredCursorPosition.Value.Y;
+        }
+
+        Assert.True(fsm.IsControllingCursor);
+        Assert.Equal(PetState.Walk, fsm.State);
+        Assert.InRange(Math.Abs(curX - fsm.BottomCenterX), 0, 100.0);
+    }
 }

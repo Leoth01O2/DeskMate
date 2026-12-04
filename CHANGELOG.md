@@ -2,6 +2,17 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.12.0] - 2026-12-04
+
+### Added
+- **True Momentum Shove-Slide & Parabolic Cursor Throw (`CursorInteractionStyle`):**
+  - Replaced uniform carry-while-walking behavior with three distinct physical cursor interactions (`ThrowArc` ~34%, `ShoveSlide` ~33%, `Carry` ~33%):
+    - **`ShoveSlide`:** Pet sprints briefly into the cursor (`0.28s`), shoves it forward at `1140 DIP/s`, and stops in `Happy`/`Action` facing the cursor while the pointer glides freely across the desktop with friction and bounces cleanly off horizontal `WorkArea` edges.
+    - **`ThrowArc`:** Pet winds up (`0.28s`), stops to watch/celebrate, and flings the cursor on a gravity-driven parabolic arc (`1260 DIP/s` horizontally, `-780 DIP/s` upward launch, `1600 DIP/s²` gravity) that bounces realistically off screen edges, ceiling, and taskbar floor (`24 DIP` inset margin) before settling.
+    - **`Carry`:** Preserves classic two-handed drag-along movement across up to `540 DIP`.
+  - **Mid-Flight User Interrupt:** Grabbing or flicking the mouse (`> 8.5px`) during a shove or throw cancels launch physics immediately and triggers a `Surprised` reaction while contact shake-off keeps startled `Fall` recoil.
+  - Added unit tests `CursorControl_ShoveSlideGlidesAfterPetStops`, `CursorControl_ThrowArcLaunchesParabolicBounceAndCanAbortMidFlight`, and `CursorControl_CarryWalksWithCursorAttached`.
+
 ## [1.11.0] - 2026-12-04
 
 ### Added & Fixed
