@@ -645,14 +645,15 @@ public sealed class PetStateMachineTests
             Assert.Null(fsm.DesiredCursorPosition);
         }
 
-        // Re-center at Idle cleanly and release mouse button -> after > 1.1s stationary, pet grabs cursor!
+        // Re-center at Idle cleanly and release mouse button -> after ~0.65s stationary, pet grabs cursor with non-null initial target!
         fsm.PlaceAt(420, monitor.WorkArea.Bottom, facingRight: true, monitor);
-        for (int i = 0; i < 30 && !fsm.IsControllingCursor; i++)
+        for (int i = 0; i < 20 && !fsm.IsControllingCursor; i++)
         {
             fsm.Step(0.05, monitor, cursor: restingCursor);
         }
 
         Assert.True(fsm.IsControllingCursor);
+        Assert.NotNull(fsm.DesiredCursorPosition);
 
         // Advance several ticks while user mouse stays idle -> DesiredCursorPosition moves progressively rightward.
         double prevTargetX = 448;

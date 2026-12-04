@@ -2,6 +2,13 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.10.1] - 2026-12-04
+
+### Fixed
+- **Cursor Push & Tug Runtime Activation (`StartCursorGrab` & `ApplyActiveCursorControl`):**
+  - Fixed a first-tick ownership bug where `StartCursorGrab` activated `IsControllingCursor = true` while `DesiredCursorPosition` remained `null` until the next tick, causing `PetRuntimeHost.ApplyActiveCursorControl` to immediately drop ownership and enter the `16s` cooldown before calling `SetCursorPos` even once.
+  - `StartCursorGrab` now seeds `DesiredCursorPosition` immediately, `ApplyActiveCursorControl` guards on `IsControllingCursor`, and resting hover activation is snappier (`0.65s`, wider reach across `Idle`/`Sit`/`Happy`/`Action`, with stronger visual push/tug motion).
+
 ## [1.10.0] - 2026-12-04
 
 ### Added

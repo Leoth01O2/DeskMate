@@ -189,6 +189,9 @@ public sealed class PetStateMachine
         EnsureInsideMonitor(currentMonitor);
     }
 
+    /// <summary>Cancels an active cursor push/tug cleanly from host safety checks.</summary>
+    public void AbortCursorControl(double cooldownSec = 10.0) => CancelCursorGrab(cooldownSec);
+
     /// <summary>Moves the pet cleanly to the center-bottom of the specified monitor.</summary>
     public void SummonToCenter(MonitorDescriptor monitor)
     {
@@ -445,7 +448,7 @@ public sealed class PetStateMachine
                     if (_chasingCursor)
                     {
                         _chasingCursor = false;
-                        if (allowCursorControl && CanStartCursorGrab(cursor, dpi) && _random.NextDouble() < 0.65)
+                        if (allowCursorControl && CanStartCursorGrab(cursor, dpi) && _random.NextDouble() < 0.72)
                         {
                             StartCursorGrab(cursor!.Value, dpi, monitor, preferTug: _random.NextDouble() < 0.50);
                         }
@@ -996,13 +999,15 @@ public sealed class PetStateMachine
             double climbBias = _settings.ActivityFrequency == ActivityFrequency.Lively ? 0.32 : 0.22;
 
             // Playful Cursor Chase: if cursor is on this monitor nearby, occasionally sprint to tease beside it.
+            double chaseProb = _settings.EnableCursorControl ? 0.40 : 0.28;
+            double chaseMaxVert = _settings.EnableCursorControl ? 340.0 * dpi : 280.0 * dpi;
             if (_settings.EnableCursorPlay &&
                 _cursorChaseCooldown <= 0 &&
                 cursor is { IsValid: true } c &&
                 c.X >= minX && c.X <= maxX &&
-                Math.Abs(c.Y - _y) <= 280.0 * dpi &&
+                Math.Abs(c.Y - _y) <= chaseMaxVert &&
                 Math.Abs(c.X - _x) >= 90.0 * dpi &&
-                _random.NextDouble() < 0.28)
+                _random.NextDouble() < chaseProb)
             {
                 double stopOffset = c.X >= _x ? -44.0 * dpi : 44.0 * dpi;
                 _walkTargetX = Math.Clamp(c.X + stopOffset, minX, maxX);
@@ -2096,7 +2101,8 @@ public sealed class PetStateMachine
             return false;
         }
 
-        return c.Y <= _y + (16.0 * dpi) && Math.Abs(c.X - _x) <= 92.0 * dpi;
+        double maxHoriz = Math.Max(115.0 * dpi, GetScaledHalfWidth(dpi) * 2.2);
+        return c.Y <= _y + (18.0 * dpi) && Math.Abs(c.X - _x) <= maxHoriz;
     }
 
     private void TryStartHoverCursorGrab(
@@ -2109,7 +2115,7 @@ public sealed class PetStateMachine
     {
         if (!allowCursorControl ||
             !CanStartCursorGrab(cursor, dpi) ||
-            State is not (PetState.Idle or PetState.Sit or PetState.Happy) ||
+            State is not (PetState.Idle or PetState.Sit or PetState.Happy or PetState.Action) ||
             cursor is not { IsValid: true } c)
         {
             _cursorHoverStillSec = 0;
@@ -2117,9 +2123,9 @@ public sealed class PetStateMachine
         }
 
         double spriteTop = _y - (_manifest.FrameHeight * _settings.Scale * dpi * _manifest.Anchor.Y);
-        double reachX = Math.Max(68.0 * dpi, margin * 1.55);
-        bool inReach = Math.Abs(c.X - _x) <= reachX && c.Y >= spriteTop - (18.0 * dpi) && c.Y <= _y + (10.0 * dpi);
-        if (!inReach || c.SpeedPxPerSec > 95.0 * dpi)
+        double reachX = Math.Max(110.0 * dpi, margin * 2.1);
+        bool inReach = Math.Abs(c.X - _x) <= reachX && c.Y >= spriteTop - (75.0 * dpi) && c.Y <= _y + (18.0 * dpi);
+        if (!inReach || c.SpeedPxPerSec > 110.0 * dpi)
         {
             _cursorHoverStillSec = 0;
             _cursorStillRefX = c.X;
@@ -2127,7 +2133,7 @@ public sealed class PetStateMachine
             return;
         }
 
-        if (Hypot(c.X - _cursorStillRefX, c.Y - _cursorStillRefY) > 12.0 * dpi)
+        if (Hypot(c.X - _cursorStillRefX, c.Y - _cursorStillRefY) > 14.0 * dpi)
         {
             _cursorHoverStillSec = 0;
             _cursorStillRefX = c.X;
@@ -2136,7 +2142,7 @@ public sealed class PetStateMachine
         }
 
         _cursorHoverStillSec += dt;
-        if (_cursorHoverStillSec >= 1.10)
+        if (_cursorHoverStillSec >= 0.65)
         {
             _cursorHoverStillSec = 0;
             StartCursorGrab(c, dpi, monitor, preferTug: _random.NextDouble() < 0.50);
@@ -2150,9 +2156,9 @@ public sealed class PetStateMachine
         double midX = (minSafeX + maxSafeX) * 0.5;
         double dir = _x <= midX ? 1.0 : -1.0;
 
-        double travelDip = preferTug ? 195.0 : 120.0;
+        double travelDip = preferTug ? 260.0 : 165.0;
         double targetX = Math.Clamp(_x + (dir * travelDip * dpi), minSafeX, maxSafeX);
-        if (Math.Abs(targetX - _x) < 42.0 * dpi)
+        if (Math.Abs(targetX - _x) < 48.0 * dpi)
         {
             dir = -dir;
             targetX = Math.Clamp(_x + (dir * travelDip * dpi), minSafeX, maxSafeX);
@@ -2161,10 +2167,13 @@ public sealed class PetStateMachine
         _cursorGrabActive = true;
         _cursorGrabIsTug = preferTug;
         _cursorGrabElapsed = 0;
-        _cursorGrabDuration = preferTug ? 1.25 : 0.65;
+        _cursorGrabDuration = preferTug ? 1.55 : 0.78;
         _cursorGrabDirection = dir;
         _cursorGrabTargetX = targetX;
         _cursorGrabStartY = Math.Clamp(c.Y, monitor.WorkArea.Top + (24.0 * dpi), monitor.WorkArea.Bottom - (24.0 * dpi));
+        DesiredCursorPosition = (
+            Math.Clamp(c.X, monitor.WorkArea.Left + (24.0 * dpi), monitor.WorkArea.Right - (24.0 * dpi)),
+            _cursorGrabStartY);
         _walkTargetX = targetX;
         FacingRight = dir > 0;
         EnterState(PetState.Walk, forceRestart: true);
@@ -2223,7 +2232,7 @@ public sealed class PetStateMachine
         double maxWalkX = Math.Max(minWalkX, surfRight - margin);
         double clampedTarget = Math.Clamp(_cursorGrabTargetX, minWalkX, maxWalkX);
 
-        double speedPx = (_cursorGrabIsTug ? 1.45 : 1.75) * _settings.WalkSpeedDipPerSec * dpi;
+        double speedPx = (_cursorGrabIsTug ? 1.75 : 2.35) * _settings.WalkSpeedDipPerSec * dpi;
         double diff = clampedTarget - _x;
         double stepDist = speedPx * dt;
 
@@ -2235,7 +2244,7 @@ public sealed class PetStateMachine
             }
 
             _vx = 0;
-            CancelCursorGrab(cooldownSec: 20.0);
+            CancelCursorGrab(cooldownSec: 14.0);
             PetState finishState = HasSpecialClips && _random.NextDouble() < 0.45 ? PetState.Action : PetState.Happy;
             EnterState(finishState, forceRestart: true);
             return true;

@@ -1142,11 +1142,25 @@ public sealed class PetRuntimeHost : IDisposable
             return;
         }
 
-        if (_settings.EnableCursorControl &&
-            !_settings.ClickThrough &&
-            !_cursorControlOwner.HiddenByFullscreen &&
-            !WindowsScreenService.IsAnyMouseButtonDown() &&
-            _cursorControlOwner.Fsm.DesiredCursorPosition is (double tx, double ty))
+        PetAgentInstance owner = _cursorControlOwner;
+        if (!owner.Fsm.IsControllingCursor ||
+            !_settings.EnableCursorControl ||
+            _settings.ClickThrough ||
+            owner.HiddenByFullscreen ||
+            WindowsScreenService.IsAnyMouseButtonDown())
+        {
+            if (owner.Fsm.IsControllingCursor)
+            {
+                owner.Fsm.AbortCursorControl(6.0);
+            }
+
+            _cursorControlOwner = null;
+            _lastInjectedCursorPos = null;
+            _globalCursorControlCooldown = 12.0;
+            return;
+        }
+
+        if (owner.Fsm.DesiredCursorPosition is (double tx, double ty))
         {
             int ix = (int)Math.Round(tx);
             int iy = (int)Math.Round(ty);
@@ -1157,13 +1171,14 @@ public sealed class PetRuntimeHost : IDisposable
                 _lastCursorY = iy;
                 _hasLastCursorPos = true;
             }
-
-            return;
+            else
+            {
+                owner.Fsm.AbortCursorControl(10.0);
+                _cursorControlOwner = null;
+                _lastInjectedCursorPos = null;
+                _globalCursorControlCooldown = 10.0;
+            }
         }
-
-        _cursorControlOwner = null;
-        _lastInjectedCursorPos = null;
-        _globalCursorControlCooldown = 16.0;
     }
 
     private void UpdatePerformanceCounters(double now, double dt)
