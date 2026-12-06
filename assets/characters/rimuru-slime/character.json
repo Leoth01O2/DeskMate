@@ -3,9 +3,9 @@
   "id": "rimuru-slime",
   "name": "Rimuru",
   "author": "DeskMate Team",
-  "version": "1.0.0",
-  "descriptionVi": "Slime Rimuru Tempest hệ dễ thương: trườn 24 frame mượt mà, hóa vương miện, chém Thủy Nhận, đeo mặt nạ Shizu và ủ Full Potion.",
-  "descriptionEn": "Adorable Rimuru Tempest slime with 24-frame glide, Demon Lord crown, Water Blade, Shizu's Mask, and Full Potion bubbles.",
+  "version": "1.1.0",
+  "descriptionVi": "Slime Rimuru Tempest hệ ngầu hài: trườn 24 frame, vương miện Ma Vương + Hắc Lôi, Kẻ Săn Mồi, mặt nạ Shizu & Tempest Katana.",
+  "descriptionEn": "Comically badass Rimuru Tempest slime: 24-frame glide, Demon Lord Crown & Black Lightning, Predator chomp, Shizu's Mask & Tempest Katana.",
   "renderHint": "smooth",
   "frameWidth": 256,
   "frameHeight": 256,
@@ -115,12 +115,12 @@
       "loop": true,
       "allowFlipX": true
     },
-    "special_waterblade": {
+    "special_predator": {
       "sheet": "sheet.png",
       "row": 11,
       "colStart": 0,
       "frames": 16,
-      "fps": 20,
+      "fps": 18,
       "loop": true,
       "allowFlipX": true
     },
@@ -133,21 +133,21 @@
       "loop": true,
       "allowFlipX": true
     },
-    "special_potion": {
+    "special_katana": {
       "sheet": "sheet.png",
       "row": 13,
       "colStart": 0,
       "frames": 16,
-      "fps": 16,
+      "fps": 20,
       "loop": true,
       "allowFlipX": true
     }
   },
   "specials": [
     "action",
-    "special_waterblade",
+    "special_predator",
     "special_mask",
-    "special_potion"
+    "special_katana"
   ],
   "dialogues": {
     "vi": {
@@ -156,28 +156,28 @@
         "Liên minh Jura Tempest đã kết nối với màn hình của bạn rồi nè!"
       ],
       "click": [
-        "Bấm nhẹ thôi kẻo nảy tưng tưng như thạch bây giờ~",
+        "Bấm nhẹ thôi kẻo Đại Ma Vương bật Hắc Lôi bây giờ~",
         "Có việc gì cần Đại Ma Vương Rimuru xử lý không?",
         "Nhấn đúp thử xem tuyệt chiêu của slime nhé!"
       ],
       "pet": [
-        "Mlem~ Được xoa đầu mát rượi cả khối slime luôn!",
-        "Đại Hiền Giả báo cáo: Mức độ hạnh phúc đạt 100%!",
+        "Hừm~ Nể tình bạn xoa khéo nên tạm tha không nuốt con trỏ chuột đấy!",
+        "Đại Hiền Giả báo cáo: Độ thỏa mãn của slime đạt 100%!",
         "Nữa đi nữa đi, sắp tan chảy thành pudding rồi~"
       ],
       "drag": [
-        "Khoan khoan! Đừng có nhấc lên như cục thạch thế chứ~",
-        "Đang lơ lửng ngắm toàn cảnh desktop nè!",
-        "Thả nhẹ tay thôi nha, rơi là nảy tưng tưng đó!"
+        "Này này! Ta là Đại Ma Vương chứ không phải bóng bóp xả stress đâu nhé!!",
+        "Thả xuống coi! Rơi là ta dùng Kẻ Săn Mồi nuốt chửng desktop giờ!",
+        "Á á chóng mặt quá, nhẹ tay thôi!!"
       ],
       "idle": [
         "Hấp thụ xong hết đống bug giúp bạn rồi... à chắc thế~",
-        "Ngồi rung rinh chill chill trên thanh taskbar mát quá trời.",
+        "Đang ngồi chill cực ngầu trên thanh taskbar đây.",
         "Cẩn thận kẻo tôi dùng 'Kẻ Săn Mồi' nuốt luôn con trỏ chuột bây giờ!",
         "Nạp thêm chút năng lượng rồi chiến tiếp deadline nhé!"
       ],
       "breakReminder": [
-        "Thông báo từ Đại Hiền Giả: Đã {minutes} phút tập trung! Đứng dậy vươn vai uống chút nước như làm ngụm Full Potion nhé!"
+        "Thông báo từ Đại Hiền Giả: Đã {minutes} phút tập trung! Đứng dậy vươn vai uống ngụm nước hồi mana ngay!"
       ]
     },
     "en": {
@@ -186,25 +186,25 @@
         "Jura Tempest desktop link established! Ready to vibe!"
       ],
       "click": [
-        "Careful, poking makes me bounce like blue jelly~",
+        "Easy there, or the Demon Lord triggers Black Lightning~",
         "Need a Demon Lord slime to handle that task?",
         "Double-click me for a Tempest signature skill!"
       ],
       "pet": [
         "Notice from Great Sage: Head-pat efficiency at 100%!",
-        "So squishy and relaxing~ Keep going!"
+        "Hmph... fine, I'll spare your cursor for now~"
       ],
       "drag": [
-        "Whoa! Easy on the slime stretch!",
-        "Cruising high above the taskbar!"
+        "Hey! I'm a Demon Lord, not a squishy stress ball!!",
+        "Whoa—put me down before I activate Predator!"
       ],
       "idle": [
-        "Just jiggling peacefully and absorbing stray stress.",
+        "Just loafing with peak Demon Lord composure.",
         "Might use Predator on your cursor if you leave it still too long~",
-        "Soft, bouncy, and 100% bug-free vibes."
+        "Soft, smug, and 100% bug-free vibes."
       ],
       "breakReminder": [
-        "Great Sage notice: {minutes} min streak complete! Stretch out and sip water like a Full Potion!"
+        "Great Sage notice: {minutes} min streak complete! Stretch out and sip water to restore mana!"
       ]
     }
   }

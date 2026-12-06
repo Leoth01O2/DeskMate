@@ -2,12 +2,19 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.14.3.ex2] - 2026-12-06
+
+### Changed
+- **Redesigned Rimuru Slime Expressions & Skills ("Ngầu Hài" Anime Overhaul):**
+  - Replaced generic cartoon expressions in [generate_rimuru.py](tools/generate_rimuru.py) with authentic *TenSura* slime-form line art and anime comic expressions: smug half-lidded chill (`sit`: `ー ω ー`), inflating sleep bubble (`sleep`), cheerful `:3` / `^ ω ^` (`happy`), cheeky wink + salute (`wave`), tapered manga forehead shock lines + blank comic shock eyes + sweatdrop (`surprised`), and rounded squishy jelly wobble with `> 〰 <` / `@ 〰 @` (`drag`, `fall`).
+  - Upgraded `rimuru-slime` special skills in [assets/characters/rimuru-slime/](assets/characters/rimuru-slime/character.json): `action` (Demon Lord Crown + sharp golden slit eyes + crackling purple-black lightning), `special_predator` (Predator vortex jaws snapping shut into innocent puff), `special_mask` (Shizu's Mask + Megiddo droplets), and `special_katana` (Tempest Katana dual crescent slash).
+
 ## [1.14.3.ex] - 2026-12-06
 
 ### Added
 - **New Built-in Character — Rimuru (`rimuru-slime`):**
   - Added [assets/characters/rimuru-slime/](assets/characters/rimuru-slime/character.json) (`6144×3584` 4×-supersampled sprite atlas, `160×160` preview thumbnail, and bilingual `vi`/`en` dialogue pool) alongside reproducible asset generator [tools/generate_rimuru.py](tools/generate_rimuru.py) and source walk sheet [tools/assets/rimuru_walk_24f.png](tools/assets/rimuru_walk_24f.png).
-  - Preserved and defringed all **24 frames** of the user-supplied Rimuru glide cycle (`walk`) and generated **13 color-matched cel-shaded animations** (`idle`, `sit`, `sleep`, `happy`, `surprised`, `drag`, `fall`, `wave`, `climb`, `action` Slime King crown, `special_waterblade`, `special_mask` Shizu's Anti-Magic Mask, and `special_potion` Full Potion bubble).
+  - Preserved and defringed all **24 frames** of the user-supplied Rimuru glide cycle (`walk`) and generated **13 color-matched cel-shaded animations** (`idle`, `sit`, `sleep` with comic snot-bubble, `happy`, `surprised`, `drag`, `fall`, `wave`, `climb`, `action` Demon Lord Crown + Black Lightning, `special_predator` Predator chomp, `special_mask` Shizu's Anti-Magic Mask + Megiddo droplets, and `special_katana` Tempest Katana slash).
   - Updated `ShippedCharacterPacks_AllLoadAndPassValidation` in [CoreComponentTests.cs](tests/DeskMate.Core.Tests/CoreComponentTests.cs) to validate `rimuru-slime`.
 - **Extended Version Tag Support:**
   - Updated `Localizer.ResolveVersionTag()` in [Localizer.cs](src/DeskMate.App/Localization/Localizer.cs) to read `AssemblyInformationalVersionAttribute` so extended tags like `v1.14.3.ex` display accurately in Settings.

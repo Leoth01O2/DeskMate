@@ -15,7 +15,7 @@
   - **Mochi (`mochi-cat`)** — Cel-shaded calico desk cat.
   - **Byte (`byte-bot`)** — Sleek floating AI companion bot with expressive cyan LED visor.
   - **Shadow (`shadow-stickman`)** — Expressive black stickman with a soft light sticker rim so it stays readable on both Dark and Light backgrounds, complete with acrobatic backflip (`action`) animations.
-  - **Rimuru (`rimuru-slime`)** — Cel-shaded blue Rimuru Tempest slime with a 24-frame glide walk cycle, Demon Lord crown, Water Blade, Shizu's Anti-Magic Mask, and Full Potion bubbles.
+  - **Rimuru (`rimuru-slime`)** — Cel-shaded blue Rimuru Tempest slime with a 24-frame glide walk cycle, Demon Lord Crown + Black Lightning, Predator chomp, Shizu's Anti-Magic Mask, and Tempest Katana slash.
 - **Interactive & Offline:**
   - Free-roam along the taskbar or **Pin** to any coordinate on screen.
   - Drag & drop with damped gravity fall, click, double-click tricks, and head-patting detection.
