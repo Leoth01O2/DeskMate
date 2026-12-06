@@ -283,6 +283,7 @@ public sealed class PackValidationAndSettingsTests
         Assert.Contains(packs, p => p.Manifest.Id == "mochi-cat");
         Assert.Contains(packs, p => p.Manifest.Id == "byte-bot");
         Assert.Contains(packs, p => p.Manifest.Id == "shadow-stickman");
+        Assert.Contains(packs, p => p.Manifest.Id == "rimuru-slime");
 
         foreach (CharacterPackDescriptor pack in packs)
         {
@@ -297,6 +298,12 @@ public sealed class PackValidationAndSettingsTests
         Assert.True(shadow.Manifest.GetSpecialClipKeys().Count >= 4);
         Assert.True(shadow.Manifest.Animations["happy"].Loop);
         Assert.True(shadow.Manifest.Animations["action"].Loop);
+
+        CharacterPackDescriptor rimuru = packs.Single(p => p.Manifest.Id == "rimuru-slime");
+        Assert.Equal(24, rimuru.Manifest.Animations["walk"].Frames);
+        Assert.True(rimuru.Manifest.GetSpecialClipKeys().Count >= 4);
+        Assert.True(rimuru.Manifest.Animations.ContainsKey("climb"));
+        Assert.False(rimuru.Manifest.Animations["surprised"].Loop);
     }
 
     private static (int Width, int Height)? ReadPngDimensions(string path)

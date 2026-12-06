@@ -2,6 +2,16 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.14.3.ex] - 2026-12-06
+
+### Added
+- **New Built-in Character — Rimuru (`rimuru-slime`):**
+  - Added [assets/characters/rimuru-slime/](assets/characters/rimuru-slime/character.json) (`6144×3584` 4×-supersampled sprite atlas, `160×160` preview thumbnail, and bilingual `vi`/`en` dialogue pool) alongside reproducible asset generator [tools/generate_rimuru.py](tools/generate_rimuru.py) and source walk sheet [tools/assets/rimuru_walk_24f.png](tools/assets/rimuru_walk_24f.png).
+  - Preserved and defringed all **24 frames** of the user-supplied Rimuru glide cycle (`walk`) and generated **13 color-matched cel-shaded animations** (`idle`, `sit`, `sleep`, `happy`, `surprised`, `drag`, `fall`, `wave`, `climb`, `action` Slime King crown, `special_waterblade`, `special_mask` Shizu's Anti-Magic Mask, and `special_potion` Full Potion bubble).
+  - Updated `ShippedCharacterPacks_AllLoadAndPassValidation` in [CoreComponentTests.cs](tests/DeskMate.Core.Tests/CoreComponentTests.cs) to validate `rimuru-slime`.
+- **Extended Version Tag Support:**
+  - Updated `Localizer.ResolveVersionTag()` in [Localizer.cs](src/DeskMate.App/Localization/Localizer.cs) to read `AssemblyInformationalVersionAttribute` so extended tags like `v1.14.3.ex` display accurately in Settings.
+
 ## [1.14.3] - 2026-12-05
 
 ### Fixed

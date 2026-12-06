@@ -1,3 +1,4 @@
+using System.Reflection;
 using DeskMate.Core.Models;
 
 namespace DeskMate.App.Localization;
@@ -11,6 +12,18 @@ public static class Localizer
 
     private static string ResolveVersionTag()
     {
+        string? info = typeof(Localizer).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+            .InformationalVersion;
+        if (!string.IsNullOrWhiteSpace(info))
+        {
+            string clean = info.Split('+')[0].Trim();
+            if (clean.Length > 0)
+            {
+                return clean.StartsWith('v') ? clean : $"v{clean}";
+            }
+        }
+
         Version? v = typeof(Localizer).Assembly.GetName().Version;
         return v is null ? "v1.0.0" : $"v{v.Major}.{v.Minor}.{v.Build}";
     }

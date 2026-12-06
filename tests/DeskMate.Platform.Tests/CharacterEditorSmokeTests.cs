@@ -49,6 +49,16 @@ public sealed class CharacterEditorSmokeTests
                 Assert.True(editEditor.PreviewFloorLine.Margin.Top < 145);
                 editEditor.Close();
 
+                CharacterPackDescriptor rimuru = host.Characters.First(c => c.Manifest.Id == "rimuru-slime");
+                CharacterEditorWindow rimuruEditor = new(host, sourcePack: rimuru);
+                rimuruEditor.Measure(new System.Windows.Size(960, 700));
+                rimuruEditor.Arrange(new System.Windows.Rect(0, 0, 960, 700));
+                rimuruEditor.UpdateLayout();
+                Assert.Equal(3, rimuruEditor.SpecialSlotsHost.Children.Count);
+                rimuruEditor.Close();
+
+                Assert.StartsWith("DeskMate v", DeskMate.App.Localization.Localizer.Get(AppLanguage.Vi, "FooterNote"), StringComparison.Ordinal);
+
                 QuickReminderDialog quickDlg = new(AppLanguage.Vi);
                 quickDlg.Measure(new System.Windows.Size(410, 320));
                 quickDlg.Arrange(new System.Windows.Rect(0, 0, 410, 320));

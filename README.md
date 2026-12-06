@@ -11,10 +11,11 @@
   - Optional full **Click-Through** mode (`WS_EX_TRANSPARENT`).
   - Per-monitor **Fullscreen App Detection** — pauses/hides automatically when a fullscreen game or video covers the pet's monitor (immune to Windows `WorkerW` desktop false positives).
   - **Per-Monitor DPI V2** and `WorkingArea` / Taskbar awareness across multi-monitor setups.
-- **3 Built-in Multi-State Characters:**
+- **4 Built-in Multi-State Characters:**
   - **Mochi (`mochi-cat`)** — Cel-shaded calico desk cat.
   - **Byte (`byte-bot`)** — Sleek floating AI companion bot with expressive cyan LED visor.
   - **Shadow (`shadow-stickman`)** — Expressive black stickman with a soft light sticker rim so it stays readable on both Dark and Light backgrounds, complete with acrobatic backflip (`action`) animations.
+  - **Rimuru (`rimuru-slime`)** — Cel-shaded blue Rimuru Tempest slime with a 24-frame glide walk cycle, Demon Lord crown, Water Blade, Shizu's Anti-Magic Mask, and Full Potion bubbles.
 - **Interactive & Offline:**
   - Free-roam along the taskbar or **Pin** to any coordinate on screen.
   - Drag & drop with damped gravity fall, click, double-click tricks, and head-patting detection.
@@ -29,8 +30,9 @@ DeskMate.sln
 ├── src/DeskMate.Platform.Windows  # Win32 UpdateLayeredWindow, DIBSection, DPI V2, fullscreen & tray lifecycle
 ├── src/DeskMate.App               # Runtime host, adaptive loop, Tray menu, lazy Windows 11 Fluent Settings
 ├── tests/DeskMate.Core.Tests      # xUnit test suite covering FSM, break timer, pack security, settings recovery
-├── assets/characters/             # Built-in extensible character packs (Mochi, Byte, Shadow)
-└── tools/generate_characters.py   # 4x-supersampled sprite sheet generator script
+├── assets/characters/             # Built-in extensible character packs (Mochi, Byte, Shadow, Rimuru)
+├── tools/generate_characters.py   # 4x-supersampled sprite sheet generator script
+└── tools/generate_rimuru.py       # Rimuru Slime pack generator (24f walk + 13 cel-shaded clips)
 ```
 
 ## Build & Run

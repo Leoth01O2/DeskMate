@@ -1,0 +1,211 @@
+{
+  "schemaVersion": 1,
+  "id": "rimuru-slime",
+  "name": "Rimuru",
+  "author": "DeskMate Team",
+  "version": "1.0.0",
+  "descriptionVi": "Slime Rimuru Tempest hệ dễ thương: trườn 24 frame mượt mà, hóa vương miện, chém Thủy Nhận, đeo mặt nạ Shizu và ủ Full Potion.",
+  "descriptionEn": "Adorable Rimuru Tempest slime with 24-frame glide, Demon Lord crown, Water Blade, Shizu's Mask, and Full Potion bubbles.",
+  "renderHint": "smooth",
+  "frameWidth": 256,
+  "frameHeight": 256,
+  "defaultScale": 0.65,
+  "anchor": {
+    "x": 0.5,
+    "y": 0.9141
+  },
+  "preview": "preview.png",
+  "animations": {
+    "idle": {
+      "sheet": "sheet.png",
+      "row": 0,
+      "colStart": 0,
+      "frames": 16,
+      "fps": 12,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "walk": {
+      "sheet": "sheet.png",
+      "row": 1,
+      "colStart": 0,
+      "frames": 24,
+      "fps": 24,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "sit": {
+      "sheet": "sheet.png",
+      "row": 2,
+      "colStart": 0,
+      "frames": 12,
+      "fps": 10,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "sleep": {
+      "sheet": "sheet.png",
+      "row": 3,
+      "colStart": 0,
+      "frames": 12,
+      "fps": 6,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "happy": {
+      "sheet": "sheet.png",
+      "row": 4,
+      "colStart": 0,
+      "frames": 14,
+      "fps": 18,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "surprised": {
+      "sheet": "sheet.png",
+      "row": 5,
+      "colStart": 0,
+      "frames": 10,
+      "fps": 20,
+      "loop": false,
+      "allowFlipX": true
+    },
+    "drag": {
+      "sheet": "sheet.png",
+      "row": 6,
+      "colStart": 0,
+      "frames": 12,
+      "fps": 18,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "fall": {
+      "sheet": "sheet.png",
+      "row": 7,
+      "colStart": 0,
+      "frames": 10,
+      "fps": 20,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "action": {
+      "sheet": "sheet.png",
+      "row": 8,
+      "colStart": 0,
+      "frames": 16,
+      "fps": 18,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "wave": {
+      "sheet": "sheet.png",
+      "row": 9,
+      "colStart": 0,
+      "frames": 12,
+      "fps": 16,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "climb": {
+      "sheet": "sheet.png",
+      "row": 10,
+      "colStart": 0,
+      "frames": 14,
+      "fps": 18,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "special_waterblade": {
+      "sheet": "sheet.png",
+      "row": 11,
+      "colStart": 0,
+      "frames": 16,
+      "fps": 20,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "special_mask": {
+      "sheet": "sheet.png",
+      "row": 12,
+      "colStart": 0,
+      "frames": 16,
+      "fps": 16,
+      "loop": true,
+      "allowFlipX": true
+    },
+    "special_potion": {
+      "sheet": "sheet.png",
+      "row": 13,
+      "colStart": 0,
+      "frames": 16,
+      "fps": 16,
+      "loop": true,
+      "allowFlipX": true
+    }
+  },
+  "specials": [
+    "action",
+    "special_waterblade",
+    "special_mask",
+    "special_potion"
+  ],
+  "dialogues": {
+    "vi": {
+      "greet": [
+        "Tôi không phải slime xấu đâu nhé! Rimuru có mặt trên taskbar đây~",
+        "Liên minh Jura Tempest đã kết nối với màn hình của bạn rồi nè!"
+      ],
+      "click": [
+        "Bấm nhẹ thôi kẻo nảy tưng tưng như thạch bây giờ~",
+        "Có việc gì cần Đại Ma Vương Rimuru xử lý không?",
+        "Nhấn đúp thử xem tuyệt chiêu của slime nhé!"
+      ],
+      "pet": [
+        "Mlem~ Được xoa đầu mát rượi cả khối slime luôn!",
+        "Đại Hiền Giả báo cáo: Mức độ hạnh phúc đạt 100%!",
+        "Nữa đi nữa đi, sắp tan chảy thành pudding rồi~"
+      ],
+      "drag": [
+        "Khoan khoan! Đừng có nhấc lên như cục thạch thế chứ~",
+        "Đang lơ lửng ngắm toàn cảnh desktop nè!",
+        "Thả nhẹ tay thôi nha, rơi là nảy tưng tưng đó!"
+      ],
+      "idle": [
+        "Hấp thụ xong hết đống bug giúp bạn rồi... à chắc thế~",
+        "Ngồi rung rinh chill chill trên thanh taskbar mát quá trời.",
+        "Cẩn thận kẻo tôi dùng 'Kẻ Săn Mồi' nuốt luôn con trỏ chuột bây giờ!",
+        "Nạp thêm chút năng lượng rồi chiến tiếp deadline nhé!"
+      ],
+      "breakReminder": [
+        "Thông báo từ Đại Hiền Giả: Đã {minutes} phút tập trung! Đứng dậy vươn vai uống chút nước như làm ngụm Full Potion nhé!"
+      ]
+    },
+    "en": {
+      "greet": [
+        "I'm not a bad slime, slurp! Rimuru reporting to your taskbar~",
+        "Jura Tempest desktop link established! Ready to vibe!"
+      ],
+      "click": [
+        "Careful, poking makes me bounce like blue jelly~",
+        "Need a Demon Lord slime to handle that task?",
+        "Double-click me for a Tempest signature skill!"
+      ],
+      "pet": [
+        "Notice from Great Sage: Head-pat efficiency at 100%!",
+        "So squishy and relaxing~ Keep going!"
+      ],
+      "drag": [
+        "Whoa! Easy on the slime stretch!",
+        "Cruising high above the taskbar!"
+      ],
+      "idle": [
+        "Just jiggling peacefully and absorbing stray stress.",
+        "Might use Predator on your cursor if you leave it still too long~",
+        "Soft, bouncy, and 100% bug-free vibes."
+      ],
+      "breakReminder": [
+        "Great Sage notice: {minutes} min streak complete! Stretch out and sip water like a Full Potion!"
+      ]
+    }
+  }
+}
