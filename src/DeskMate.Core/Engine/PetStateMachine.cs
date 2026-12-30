@@ -66,6 +66,9 @@ public sealed class PetStateMachine : IPetMotionHost
     private double _hoverResetTimer;
     private double _pettingCooldown;
     private string? _lastSpecialClipKey;
+    private bool _sleepEntering;
+    private bool _wakingUp;
+    private bool _showingLoading;
 
     /// <summary>Raised when the pet wants to speak or notify the user.</summary>
     public event Action<PetInteractionEvent>? InteractionTriggered;
@@ -168,6 +171,9 @@ public sealed class PetStateMachine : IPetMotionHost
     {
         _manifest = manifest ?? throw new ArgumentNullException(nameof(manifest));
         _lastSpecialClipKey = null;
+        _sleepEntering = false;
+        _wakingUp = false;
+        _showingLoading = false;
 
         bool canWalk = _manifest.Animations.ContainsKey("walk") || _manifest.Animations.ContainsKey("walkLeft");
         if (!canWalk)
@@ -333,7 +339,8 @@ public sealed class PetStateMachine : IPetMotionHost
         WindowPlatformInfo? attachedWindowState = null,
         CursorSnapshot? cursor = null,
         double audioPeakLevel = 0.0,
-        bool allowCursorControl = true)
+        bool allowCursorControl = true,
+        bool isSystemBusy = false)
     {
         ArgumentNullException.ThrowIfNull(monitor);
 
@@ -363,7 +370,7 @@ public sealed class PetStateMachine : IPetMotionHost
         {
             if (_cursorPlay.StepActiveGrab(this, dt, dpi, margin, monitor, windowPlatforms, windowInfos, safeCursor, allowCursorControl))
             {
-                _animation.Advance(dt, _cursorPlay.AnimationSpeedMultiplier(State));
+                _animation.Advance(dt, _cursorPlay.AnimationSpeedMultiplier(State, IsUsingRunClip));
                 UpdateAudioVibe(dt, dpi, audioPeakLevel);
                 _squashSpring.Step(dt);
                 return CurrentPose;
@@ -373,7 +380,7 @@ public sealed class PetStateMachine : IPetMotionHost
         {
             StepFallAndBounce(dt, dpi, margin, monitor, windowPlatforms, windowInfos);
             _cursorPlay.TryCatchDuringLeap(this, dt, dpi, monitor, windowPlatforms, windowInfos, safeCursor, allowCursorControl);
-            _animation.Advance(dt, _cursorPlay.AnimationSpeedMultiplier(State));
+            _animation.Advance(dt, _cursorPlay.AnimationSpeedMultiplier(State, IsUsingRunClip));
             UpdateAudioVibe(dt, dpi, audioPeakLevel);
             _squashSpring.Step(dt);
             return CurrentPose;
@@ -389,13 +396,16 @@ public sealed class PetStateMachine : IPetMotionHost
             _cursorPlay.TryStartHoverGrab(this, dt, dpi, margin, monitor, windowPlatforms, windowInfos, safeCursor, allowCursorControl);
         }
 
-        StepStateBehavior(dt, dpi, margin, monitor, windowPlatforms, windowInfos, safeCursor, allowCursorControl);
+        StepStateBehavior(dt, dpi, margin, monitor, windowPlatforms, windowInfos, safeCursor, allowCursorControl, isSystemBusy);
 
-        _animation.Advance(dt, _cursorPlay.AnimationSpeedMultiplier(State));
+        _animation.Advance(dt, _cursorPlay.AnimationSpeedMultiplier(State, IsUsingRunClip));
         UpdateAudioVibe(dt, dpi, audioPeakLevel);
         _squashSpring.Step(dt);
         return CurrentPose;
     }
+
+    private bool IsUsingRunClip =>
+        string.Equals(_animation.CurrentClipKey, "run", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Current pose without advancing time.</summary>
     public PetPose CurrentPose => new(
@@ -783,12 +793,44 @@ public sealed class PetStateMachine : IPetMotionHost
         IReadOnlyList<ScreenRect>? windowPlatforms,
         IReadOnlyList<WindowPlatformInfo>? windowInfos,
         CursorSnapshot? cursor,
-        bool allowCursorControl)
+        bool allowCursorControl,
+        bool isSystemBusy)
     {
+        if (State is PetState.Idle or PetState.Sit && !_wakingUp)
+        {
+            if (isSystemBusy && _manifest.Animations.ContainsKey("loading"))
+            {
+                if (!_showingLoading)
+                {
+                    _showingLoading = true;
+                    _animation.SetClip(_manifest, "loading", "idle", forceRestart: true);
+                }
+                EnsureOnSurfaceIfGravity(monitor, windowPlatforms, windowInfos);
+                return;
+            }
+
+            if (_showingLoading)
+            {
+                _showingLoading = false;
+                _animation.SetClip(_manifest, StateToClipKey(State), "idle", forceRestart: false);
+            }
+        }
+
         switch (State)
         {
             case PetState.Idle:
                 EnsureOnSurfaceIfGravity(monitor, windowPlatforms, windowInfos);
+                if (_wakingUp)
+                {
+                    if (_animation.IsOneShotCompleted || _stateTimer >= _stateDuration)
+                    {
+                        _wakingUp = false;
+                        _stateTimer = 0;
+                        _stateDuration = GetIdleDuration();
+                        _animation.SetClip(_manifest, "idle", "idle", forceRestart: true);
+                    }
+                    break;
+                }
                 if (State == PetState.Idle && _stateTimer >= _stateDuration)
                 {
                     ChooseNextAutonomousState(monitor, windowPlatforms, windowInfos, cursor, allowCursorControl);
@@ -809,9 +851,30 @@ public sealed class PetStateMachine : IPetMotionHost
 
             case PetState.Sleep:
                 EnsureOnSurfaceIfGravity(monitor, windowPlatforms, windowInfos);
+                if (_sleepEntering)
+                {
+                    if (_animation.IsOneShotCompleted || _stateTimer >= _animation.CurrentClipNaturalDurationSeconds)
+                    {
+                        _sleepEntering = false;
+                        _stateTimer = 0;
+                        _stateDuration = GetSleepDuration();
+                        _animation.SetClip(_manifest, "sleep", "idle", forceRestart: true);
+                    }
+                    break;
+                }
                 if (State == PetState.Sleep && _stateTimer >= _stateDuration)
                 {
-                    EnterState(PetState.Idle);
+                    if (_manifest.Animations.ContainsKey("wake_up"))
+                    {
+                        EnterState(PetState.Idle, forceRestart: true);
+                        _wakingUp = true;
+                        _animation.SetClip(_manifest, "wake_up", "idle", forceRestart: true);
+                        _stateDuration = Math.Clamp(_animation.CurrentClipNaturalDurationSeconds, 0.5, 4.0);
+                    }
+                    else
+                    {
+                        EnterState(PetState.Idle);
+                    }
                 }
                 break;
 
@@ -1165,6 +1228,9 @@ public sealed class PetStateMachine : IPetMotionHost
     {
         State = newState;
         _stateTimer = 0;
+        _sleepEntering = false;
+        _wakingUp = false;
+        _showingLoading = false;
         if (newState != PetState.Walk)
         {
             _cursorPlay.ClearChase();
@@ -1184,9 +1250,20 @@ public sealed class PetStateMachine : IPetMotionHost
             _isSlidingOnSurface = false;
         }
 
-        string clipKey = newState == PetState.Action
-            ? SelectNextSpecialClipKey()
-            : StateToClipKey(newState);
+        string clipKey;
+        if (newState == PetState.Action)
+        {
+            clipKey = SelectNextSpecialClipKey();
+        }
+        else if (newState == PetState.Sleep && _manifest.Animations.ContainsKey("lie_down"))
+        {
+            clipKey = "lie_down";
+            _sleepEntering = true;
+        }
+        else
+        {
+            clipKey = StateToClipKey(newState);
+        }
         _animation.SetClip(_manifest, clipKey, "idle", forceRestart);
 
         if (newState == PetState.Surprised) _squashSpring.Kick(2.4);
@@ -1283,9 +1360,12 @@ public sealed class PetStateMachine : IPetMotionHost
     private string StateToClipKey(PetState state) => state switch
     {
         PetState.Idle => "idle",
-        PetState.Walk => !FacingRight && _manifest.Animations.ContainsKey("walkLeft")
-            ? "walkLeft"
-            : (_manifest.Animations.ContainsKey("walk") ? "walk" : "walkLeft"),
+        PetState.Walk => (_cursorPlay.IsChasingCursor || (_cursorPlay.IsControllingCursor && _cursorPlay.ActiveStyle != CursorInteractionStyle.Carry)) &&
+                         _manifest.Animations.ContainsKey("run")
+            ? "run"
+            : (!FacingRight && _manifest.Animations.ContainsKey("walkLeft")
+                ? "walkLeft"
+                : (_manifest.Animations.ContainsKey("walk") ? "walk" : "walkLeft")),
         PetState.Sit => "sit",
         PetState.Sleep => "sleep",
         PetState.Happy => "happy",

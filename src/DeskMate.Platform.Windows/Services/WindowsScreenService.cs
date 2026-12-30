@@ -11,6 +11,9 @@ namespace DeskMate.Platform.Windows.Services;
 /// </summary>
 public sealed unsafe class WindowsScreenService : IScreenService
 {
+    private static readonly nint WaitCursorHandle = Win32Native.LoadCursorW(nint.Zero, Win32Native.IDC_WAIT);
+    private static readonly nint AppStartingCursorHandle = Win32Native.LoadCursorW(nint.Zero, Win32Native.IDC_APPSTARTING);
+
     private static readonly HashSet<string> IgnoredShellClasses = new(StringComparer.OrdinalIgnoreCase)
     {
         "WorkerW",
@@ -367,5 +370,19 @@ public sealed unsafe class WindowsScreenService : IScreenService
             dpiScale,
             (info.dwFlags & 1) != 0);
         return true;
+    }
+
+    /// <summary>
+    /// Returns true when the global Windows cursor currently shows a busy or starting spinner.
+    /// </summary>
+    public static bool IsSystemCursorBusy()
+    {
+        Win32Native.CURSORINFO ci = new() { cbSize = (uint)Marshal.SizeOf<Win32Native.CURSORINFO>() };
+        if (!Win32Native.GetCursorInfo(ref ci))
+        {
+            return false;
+        }
+
+        return ci.hCursor != nint.Zero && (ci.hCursor == WaitCursorHandle || ci.hCursor == AppStartingCursorHandle);
     }
 }

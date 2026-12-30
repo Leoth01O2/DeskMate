@@ -186,6 +186,15 @@ internal static unsafe partial class Win32Native
     }
 
     [StructLayout(LayoutKind.Sequential)]
+    public struct CURSORINFO
+    {
+        public uint cbSize;
+        public uint flags;
+        public nint hCursor;
+        public POINT ptScreenPos;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct RAWINPUTDEVICE
     {
         public ushort usUsagePage;
@@ -196,6 +205,8 @@ internal static unsafe partial class Win32Native
 
     public const uint TME_LEAVE = 0x00000002;
     public const int IDC_ARROW = 32512;
+    public const int IDC_WAIT = 32514;
+    public const int IDC_APPSTARTING = 32650;
     public const int VK_LBUTTON = 0x01;
     public const int VK_RBUTTON = 0x02;
     public const int VK_MBUTTON = 0x04;
@@ -295,6 +306,10 @@ internal static unsafe partial class Win32Native
 
     [LibraryImport("user32.dll")]
     public static partial nint LoadCursorW(nint hInstance, nint lpCursorName);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetCursorInfo(ref CURSORINFO pci);
 
     [LibraryImport("user32.dll")]
     public static partial uint GetDpiForWindow(nint hwnd);

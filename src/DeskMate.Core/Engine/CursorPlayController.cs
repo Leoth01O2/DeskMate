@@ -89,15 +89,25 @@ internal sealed class CursorPlayController(IRandomSource random)
     public CursorInteractionStyle ActiveStyle { get; private set; } = CursorInteractionStyle.None;
     public (double X, double Y)? DesiredCursorPosition { get; private set; }
 
-    public double AnimationSpeedMultiplier(PetState currentState)
+    public double AnimationSpeedMultiplier(PetState currentState, bool usingRunClip = false)
     {
         if (_grabActive && !_grabInMidAir && !_launchActive && currentState == PetState.Walk)
         {
+            if (usingRunClip)
+            {
+                return ActiveStyle == CursorInteractionStyle.Carry ? 1.15 : 1.28;
+            }
+
             return ActiveStyle == CursorInteractionStyle.Carry ? 2.15 : 2.60;
         }
 
         if (IsChasingCursor && currentState == PetState.Walk)
         {
+            if (usingRunClip)
+            {
+                return IsApproachMode ? 1.28 : 1.08;
+            }
+
             return IsApproachMode ? 2.40 : 1.85;
         }
 

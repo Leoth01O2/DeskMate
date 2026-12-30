@@ -76,6 +76,8 @@ public sealed class PetRuntimeHost : IDisposable
     private int _lastCursorX;
     private int _lastCursorY;
     private double _fullscreenCheckAccum = 1.0; // Populate window bounds on very first tick.
+    private double _systemBusyCheckAccum = 1.0;
+    private bool _isSystemCursorBusy;
     private readonly Stopwatch _wallClock = Stopwatch.StartNew();
     private double _lastStepWallSec;
     private TimeSpan _lastCpuTime;
@@ -971,6 +973,13 @@ public sealed class PetRuntimeHost : IDisposable
             PollMonitorsAndVisibility();
         }
 
+        _systemBusyCheckAccum += dt;
+        if (_systemBusyCheckAccum >= 0.25)
+        {
+            _systemBusyCheckAccum = 0;
+            _isSystemCursorBusy = WindowsScreenService.IsSystemCursorBusy();
+        }
+
         PetAgentInstance primary = _agents[0];
         if (_breakReminder.Tick(dt))
         {
@@ -1045,7 +1054,7 @@ public sealed class PetRuntimeHost : IDisposable
                 !userTyping &&
                 (ReferenceEquals(_cursorControlOwner, agent) || (_cursorControlOwner is null && _globalCursorControlCooldown <= 0));
 
-            agent.Fsm.Step(dt, agent.ActiveMonitor, null, winInfos, attachedWindowState, cursorSnapshot, audioPeak, allowCursorControl);
+            agent.Fsm.Step(dt, agent.ActiveMonitor, null, winInfos, attachedWindowState, cursorSnapshot, audioPeak, allowCursorControl, _isSystemCursorBusy);
 
             if (_cursorControlOwner is null && agent.Fsm.IsControllingCursor)
             {

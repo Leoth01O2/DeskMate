@@ -2,6 +2,13 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.15.1] - 2026-12-30
+
+### Added
+- **Native Optional Lifecycle Clips (`run`, `loading`, `lie_down`, `wake_up`):**
+  - `PetStateMachine` now automatically uses `run` when sprinting after or chasing the cursor (with moderated playback speed), switches to `loading` while idle/sitting whenever the Windows cursor shows `IDC_WAIT` / `IDC_APPSTARTING` (`WindowsScreenService.IsSystemCursorBusy()`), plays `lie_down` before looping `sleep`, and plays `wake_up` when waking naturally from `sleep` (all optional with graceful fallback for packs without those clips).
+  - Added `OptionalLifecycleClips_PlayRunLoadingLieDownAndWakeUpNatively` unit test.
+
 ## [1.15.0] - 2026-12-30
 
 ### Added

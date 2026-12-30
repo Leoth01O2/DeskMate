@@ -346,6 +346,86 @@ public sealed class PackValidationAndSettingsTests
         Assert.Equal(1.0, settled.ScaleY, precision: 3);
     }
 
+    [Fact]
+    public void OptionalLifecycleClips_PlayRunLoadingLieDownAndWakeUpNatively()
+    {
+        CharacterManifest manifest = new()
+        {
+            Id = "lifecycle-test",
+            Name = "Lifecycle",
+            FrameWidth = 128,
+            FrameHeight = 128,
+            Animations = new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["idle"] = new() { Sheet = "sheet.png", Row = 0, ColStart = 0, Frames = 4, Fps = 8, Loop = true },
+                ["walk"] = new() { Sheet = "sheet.png", Row = 1, ColStart = 0, Frames = 4, Fps = 12, Loop = true },
+                ["run"] = new() { Sheet = "sheet.png", Row = 2, ColStart = 0, Frames = 4, Fps = 20, Loop = true },
+                ["sit"] = new() { Sheet = "sheet.png", Row = 3, ColStart = 0, Frames = 4, Fps = 8, Loop = true },
+                ["sleep"] = new() { Sheet = "sheet.png", Row = 4, ColStart = 0, Frames = 4, Fps = 8, Loop = true },
+                ["loading"] = new() { Sheet = "sheet.png", Row = 5, ColStart = 0, Frames = 4, Fps = 10, Loop = true },
+                ["lie_down"] = new() { Sheet = "sheet.png", Row = 6, ColStart = 0, Frames = 4, Fps = 10, Loop = false },
+                ["wake_up"] = new() { Sheet = "sheet.png", Row = 7, ColStart = 0, Frames = 4, Fps = 10, Loop = false }
+            }
+        };
+
+        MonitorDescriptor mon = new("DISPLAY1", new(0, 0, 1920, 1080), new(0, 0, 1920, 1040), 1.0, true);
+        AppSettings settings = new()
+        {
+            MovementMode = MovementMode.FreeRoam,
+            EnableGravity = true,
+            EnableCursorPlay = true,
+            EnableCursorControl = false,
+            ActivityFrequency = ActivityFrequency.Lively
+        };
+        FakeRandomSource rng = new() { FixedDouble = 0.95 }; // Always picks Sleep from Idle
+        PetStateMachine fsm = new(manifest, settings, mon, rng);
+
+        // 1. OS busy cursor toggles loading clip seamlessly while idle
+        PetPose busyPose = fsm.Step(0.05, mon, isSystemBusy: true);
+        Assert.Equal("loading", busyPose.ClipKey);
+        PetPose backToIdle = fsm.Step(0.05, mon, isSystemBusy: false);
+        Assert.Equal("idle", backToIdle.ClipKey);
+
+        // 2. Natural Idle -> Sleep plays lie_down first, then sleep, then wake_up, then idle
+        HashSet<string> seen = [];
+        for (int i = 0; i < 300; i++)
+        {
+            PetPose p = fsm.Step(0.05, mon);
+            seen.Add(p.ClipKey);
+            if (seen.Contains("lie_down") && seen.Contains("sleep") && seen.Contains("wake_up") && p.ClipKey == "idle" && fsm.State == PetState.Idle)
+            {
+                break;
+            }
+        }
+        Assert.Contains("lie_down", seen);
+        Assert.Contains("sleep", seen);
+        Assert.Contains("wake_up", seen);
+
+        // 3. Autonomous cursor chase selects dedicated 'run' clip instead of plain 'walk'
+        AppSettings chaseSettings = new()
+        {
+            MovementMode = MovementMode.FreeRoam,
+            EnableGravity = true,
+            EnableCursorPlay = true,
+            EnableCursorControl = false,
+            ActivityFrequency = ActivityFrequency.Lively
+        };
+        FakeRandomSource chaseRng = new() { FixedDouble = 0.10 }; // Picks Walk + cursor chase
+        PetStateMachine chaseFsm = new(manifest, chaseSettings, mon, chaseRng);
+        CursorSnapshot farCursor = new(chaseFsm.BottomCenterX - 300, mon.WorkArea.Bottom - 10, 0, IsValid: true);
+        bool sawRun = false;
+        for (int i = 0; i < 120; i++)
+        {
+            PetPose p = chaseFsm.Step(0.05, mon, cursor: farCursor, allowCursorControl: false);
+            if (p.ClipKey == "run")
+            {
+                sawRun = true;
+                break;
+            }
+        }
+        Assert.True(sawRun);
+    }
+
     private static (int Width, int Height)? ReadPngDimensions(string path)
     {
         if (!File.Exists(path))
