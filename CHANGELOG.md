@@ -2,6 +2,13 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.15.2] - 2026-12-30
+
+### Fixed
+- **Throw & Wall-Bounce Visual Glitch (`PersistentDibSurface` & `PetStateMachine`):**
+  - Fixed a pivot discontinuity in `PersistentDibSurface.BlitTrimmedTransformed` where triggering squash-and-stretch during mid-air rotation teleported the rotation pivot from body center (`0.54`) down to the feet anchor (`anchorY`), causing the sprite to violently jump/clip every time it bounced or the spring crossed `1.0`.
+  - Smoothly blends pivot between feet anchor (grounded) and body center (rotating), applies wall/ceiling/floor bounce squash only when mostly upright (with gentle horizontal squish `+1.3` on upright vertical wall impacts), and adds a centroid-continuity regression test.
+
 ## [1.15.1] - 2026-12-30
 
 ### Added

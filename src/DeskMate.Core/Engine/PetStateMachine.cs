@@ -1489,7 +1489,10 @@ public sealed class PetStateMachine : IPetMotionHost
                 _angularVelRad = (hitRight ? -1.0 : 1.0) * Math.Clamp(impactSpeed / (155.0 * dpi), 3.0, 20.0) * (0.75 + (_random.NextDouble() * 0.5));
                 FacingRight = _vx > 0;
                 _bounceCountThisFall++;
-                _squashSpring.Kick(-1.5);
+                if (Math.Abs(_rotationRad) < 0.25 && Math.Abs(_angularVelRad) < 1.5)
+                {
+                    _squashSpring.Kick(1.3); // Gentle horizontal squish against a vertical wall when mostly upright.
+                }
                 TryTriggerImpactReaction(impactSpeed, dpi);
             }
             else
@@ -1520,7 +1523,10 @@ public sealed class PetStateMachine : IPetMotionHost
                 _vx += (_random.NextDouble() - 0.5) * Math.Min(480.0 * dpi, impactVy * 0.45);
                 _angularVelRad += (_random.NextDouble() - 0.5) * 9.0;
                 _bounceCountThisFall++;
-                _squashSpring.Kick(-1.9);
+                if (Math.Abs(_rotationRad) < 0.25 && Math.Abs(_angularVelRad) < 1.5)
+                {
+                    _squashSpring.Kick(-1.4);
+                }
                 TryTriggerImpactReaction(impactVy, dpi);
             }
             else
@@ -1547,7 +1553,10 @@ public sealed class PetStateMachine : IPetMotionHost
                     ? (Math.Abs(_vx) > 120.0 * dpi ? (_vx / (140.0 * dpi)) : (_random.NextDouble() < 0.5 ? -4.5 : 4.5))
                     : 0;
                 _bounceCountThisFall++;
-                _squashSpring.Kick(-Math.Clamp(impactVy / (380.0 * dpi), 1.5, 3.6));
+                if (Math.Abs(_rotationRad) < 0.35)
+                {
+                    _squashSpring.Kick(-Math.Clamp(impactVy / (420.0 * dpi), 1.3, 3.0));
+                }
                 TryTriggerImpactReaction(impactVy, dpi);
             }
             else if (!leapOrCatch && _settings.EnableThrowBounce && Math.Abs(_vx) > 120.0 * dpi)

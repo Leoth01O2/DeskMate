@@ -249,12 +249,15 @@ internal sealed unsafe class PersistentDibSurface : IDisposable
         int cropW = frame.Width;
         int cropH = frame.Height;
 
-        double pivotX = Math.Abs(angleRad) >= 0.004 && Math.Abs(scaleX - 1.0) < 0.004 && Math.Abs(scaleY - 1.0) < 0.004
-            ? (canvasW - 1) * 0.5
-            : canvasW * Math.Clamp(anchorX, 0.0, 1.0);
-        double pivotY = Math.Abs(angleRad) >= 0.004 && Math.Abs(scaleX - 1.0) < 0.004 && Math.Abs(scaleY - 1.0) < 0.004
-            ? (canvasH - 1) * 0.54
-            : canvasH * Math.Clamp(anchorY, 0.0, 1.0);
+        // Smoothly blend between foot anchor (grounded squash/stretch) and body center (mid-air rotation)
+        // so starting or stopping squash/stretch while rotating never teleports the pivot.
+        double centerX = (canvasW - 1) * 0.5;
+        double centerY = (canvasH - 1) * 0.54;
+        double footX = canvasW * Math.Clamp(anchorX, 0.0, 1.0);
+        double footY = canvasH * Math.Clamp(anchorY, 0.0, 1.0);
+        double rotBlend = Math.Clamp(Math.Abs(angleRad) / 0.15, 0.0, 1.0);
+        double pivotX = footX + ((centerX - footX) * rotBlend);
+        double pivotY = footY + ((centerY - footY) * rotBlend);
 
         double cos = Math.Cos(angleRad);
         double sin = Math.Sin(angleRad);

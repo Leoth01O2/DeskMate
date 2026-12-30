@@ -225,6 +225,32 @@ public sealed partial class AdversarialPlatformTests
             surface.BlitTrimmedFrame(in frame, flipHorizontal: false, rotationRadians: double.NaN, smoothSampling: true, scaleX: 1.12, scaleY: 0.85, anchorX: 0.5, anchorY: 0.9);
             int midAlpha = ptr[(((24 * 64) + 18) * 4) + 3];
             Assert.True(midAlpha > 0);
+
+            // Regression: activating squash/stretch during mid-air rotation must keep the center pivot continuous (no teleport jump).
+            double CentroidY(double sx, double sy, double rot)
+            {
+                surface.BlitTrimmedFrame(in frame, flipHorizontal: false, rotationRadians: rot, smoothSampling: true, scaleX: sx, scaleY: sy, anchorX: 0.5, anchorY: 0.91);
+                double sumW = 0;
+                double sumY = 0;
+                for (int y = 0; y < 64; y++)
+                {
+                    for (int x = 0; x < 64; x++)
+                    {
+                        byte a = ptr[(((y * 64) + x) * 4) + 3];
+                        if (a > 0)
+                        {
+                            sumW += a;
+                            sumY += y * a;
+                        }
+                    }
+                }
+                return sumW > 0 ? sumY / sumW : -1;
+            }
+
+            double cyNeutral = CentroidY(1.0, 1.0, 1.2);
+            double cySquashed = CentroidY(1.08, 0.92, 1.2);
+            Assert.True(cyNeutral > 0 && cySquashed > 0);
+            Assert.True(Math.Abs(cyNeutral - cySquashed) < 2.5, $"Pivot jumped during rotation+squash: {cyNeutral:0.0} vs {cySquashed:0.0}");
         }
         finally
         {
