@@ -155,3 +155,102 @@ internal sealed class DragVelocityEstimator
         return (PetMotionMath.FiniteOr(vx, 0), PetMotionMath.FiniteOr(vy, 0));
     }
 }
+
+/// <summary>
+/// Zero-allocation damped harmonic spring producing volume-preserving squash-and-stretch scales.
+/// Positive squash values stretch vertically (jump/pop); negative values compress vertically (landing).
+/// </summary>
+internal sealed class SpringSquashTracker
+{
+    private const double NaturalFreqRadPerSec = 26.0;
+    private const double DampingRatio = 0.44;
+    private const double MaxSquash = 0.22;
+    private const double MaxVelocity = 8.0;
+    private const double RestEpsilon = 0.002;
+
+    private double _squash;
+    private double _velocity;
+
+    /// <summary>Current horizontal scale factor preserving approximate sprite area.</summary>
+    public double ScaleX { get; private set; } = 1.0;
+
+    /// <summary>Current vertical scale factor.</summary>
+    public double ScaleY { get; private set; } = 1.0;
+
+    /// <summary>True while the spring has visible motion above resting epsilon.</summary>
+    public bool IsActive => Math.Abs(_squash) >= RestEpsilon || Math.Abs(_velocity) >= 0.01;
+
+    /// <summary>Applies an instantaneous vertical velocity impulse (positive stretches, negative squashes).</summary>
+    public void Kick(double impulse)
+    {
+        if (!double.IsFinite(impulse))
+        {
+            return;
+        }
+
+        _velocity = Math.Clamp(_velocity + impulse, -MaxVelocity, MaxVelocity);
+        UpdateScales();
+    }
+
+    /// <summary>Advances the damped spring stably across arbitrary frame deltas.</summary>
+    public void Step(double dtSeconds)
+    {
+        if (!double.IsFinite(dtSeconds) || dtSeconds <= 0.0)
+        {
+            return;
+        }
+
+        if (!IsActive)
+        {
+            _squash = 0.0;
+            _velocity = 0.0;
+            ScaleX = 1.0;
+            ScaleY = 1.0;
+            return;
+        }
+
+        double dt = Math.Clamp(dtSeconds, 0.0, 0.10);
+        int substeps = Math.Max(1, (int)Math.Ceiling(dt * 120.0));
+        double h = dt / substeps;
+        double w2 = NaturalFreqRadPerSec * NaturalFreqRadPerSec;
+        double denom = 1.0 + (2.0 * DampingRatio * NaturalFreqRadPerSec * h);
+
+        for (int i = 0; i < substeps; i++)
+        {
+            _velocity = (_velocity - (w2 * h * _squash)) / denom;
+            _squash = Math.Clamp(_squash + (_velocity * h), -MaxSquash, MaxSquash);
+        }
+
+        if (Math.Abs(_squash) < RestEpsilon && Math.Abs(_velocity) < 0.01)
+        {
+            _squash = 0.0;
+            _velocity = 0.0;
+        }
+
+        UpdateScales();
+    }
+
+    /// <summary>Immediately snaps back to resting neutral scale.</summary>
+    public void Reset()
+    {
+        _squash = 0.0;
+        _velocity = 0.0;
+        ScaleX = 1.0;
+        ScaleY = 1.0;
+    }
+
+    private void UpdateScales()
+    {
+        if (Math.Abs(_squash) < RestEpsilon && Math.Abs(_velocity) < 0.01)
+        {
+            ScaleX = 1.0;
+            ScaleY = 1.0;
+            return;
+        }
+
+        double sy = Math.Clamp(1.0 + _squash, 1.0 - MaxSquash, 1.0 + MaxSquash);
+        double sx = Math.Clamp(1.0 / Math.Sqrt(sy), 0.85, 1.18);
+        ScaleX = sx;
+        ScaleY = sy;
+    }
+}

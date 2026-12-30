@@ -31,6 +31,7 @@ public sealed class PetStateMachine : IPetMotionHost
     private readonly DragVelocityEstimator _dragVelocity = new();
     private readonly WindowSurfaceTracker _windowSurface = new();
     private readonly AudioBeatVibeTracker _audioVibe = new();
+    private readonly SpringSquashTracker _squashSpring = new();
     private readonly CursorPlayController _cursorPlay;
 
     private CharacterManifest _manifest;
@@ -89,6 +90,9 @@ public sealed class PetStateMachine : IPetMotionHost
 
     /// <summary>True while active audio playback is driving a beat vibe animation.</summary>
     public bool IsAudioVibing => _audioVibe.IsVibing;
+
+    /// <summary>True while damped spring squash-and-stretch motion is still settling.</summary>
+    public bool IsSpringActive => _squashSpring.IsActive;
 
     /// <summary>True while this pet is actively carrying, shoving, or launching the OS mouse cursor.</summary>
     public bool IsControllingCursor => _cursorPlay.IsControllingCursor;
@@ -361,6 +365,7 @@ public sealed class PetStateMachine : IPetMotionHost
             {
                 _animation.Advance(dt, _cursorPlay.AnimationSpeedMultiplier(State));
                 UpdateAudioVibe(dt, dpi, audioPeakLevel);
+                _squashSpring.Step(dt);
                 return CurrentPose;
             }
         }
@@ -370,11 +375,13 @@ public sealed class PetStateMachine : IPetMotionHost
             _cursorPlay.TryCatchDuringLeap(this, dt, dpi, monitor, windowPlatforms, windowInfos, safeCursor, allowCursorControl);
             _animation.Advance(dt, _cursorPlay.AnimationSpeedMultiplier(State));
             UpdateAudioVibe(dt, dpi, audioPeakLevel);
+            _squashSpring.Step(dt);
             return CurrentPose;
         }
         else if (_cursorPlay.TryHandleFastDodge(this, dpi, margin, monitor, windowPlatforms, windowInfos, safeCursor))
         {
             _animation.Advance(dt);
+            _squashSpring.Step(dt);
             return CurrentPose;
         }
         else
@@ -386,6 +393,7 @@ public sealed class PetStateMachine : IPetMotionHost
 
         _animation.Advance(dt, _cursorPlay.AnimationSpeedMultiplier(State));
         UpdateAudioVibe(dt, dpi, audioPeakLevel);
+        _squashSpring.Step(dt);
         return CurrentPose;
     }
 
@@ -400,7 +408,9 @@ public sealed class PetStateMachine : IPetMotionHost
         _animation.CurrentRow,
         _animation.CurrentColumn,
         _animation.CurrentSheet,
-        _rotationRad + _audioVibe.VisualTiltRad);
+        _rotationRad + _audioVibe.VisualTiltRad,
+        _squashSpring.ScaleX,
+        _squashSpring.ScaleY);
 
     /// <summary>Begins dragging from cursor screen coordinate.</summary>
     public void StartDrag(double cursorX, double cursorY)
@@ -421,6 +431,7 @@ public sealed class PetStateMachine : IPetMotionHost
         _isSlidingOnSurface = false;
         _bounceCountThisFall = 0;
         _audioVibe.Reset();
+        _squashSpring.Kick(2.2);
         _dragVelocity.Record(_x, _y, 0);
         EnterState(PetState.Drag, forceRestart: true);
         InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.Drag));
@@ -613,6 +624,7 @@ public sealed class PetStateMachine : IPetMotionHost
         }
 
         _cursorPlay.CancelGrab(cooldownSec: 8.0);
+        _squashSpring.Kick(2.4);
         EnterState(State == PetState.Sleep ? PetState.Surprised : PetState.Happy, forceRestart: true);
         InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.Click));
     }
@@ -625,6 +637,7 @@ public sealed class PetStateMachine : IPetMotionHost
             return;
         }
 
+        _squashSpring.Kick(3.0);
         EnterState(SupportsSpecialClips ? PetState.Action : PetState.Happy, forceRestart: true);
         InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.Pet));
     }
@@ -662,6 +675,7 @@ public sealed class PetStateMachine : IPetMotionHost
                 _hoverReversals = 0;
                 _hasHoverBaseline = false;
                 _pettingCooldown = 3.5;
+                _squashSpring.Kick(2.0);
                 EnterState(PetState.Happy, forceRestart: true);
                 InteractionTriggered?.Invoke(new PetInteractionEvent(DialogueCategory.Pet));
                 return;
@@ -753,7 +767,12 @@ public sealed class PetStateMachine : IPetMotionHost
     private void UpdateAudioVibe(double dt, double dpi, double audioPeakLevel)
     {
         bool eligible = _settings.EnableAudioVibe && State is PetState.Idle or PetState.Sit or PetState.Happy;
+        double prevLift = _audioVibe.VisualLiftPx;
         _audioVibe.Update(dt, dpi, audioPeakLevel, _settings.EnableAudioVibe, eligible);
+        if (eligible && _audioVibe.VisualLiftPx - prevLift > 0.75 * dpi && !_squashSpring.IsActive)
+        {
+            _squashSpring.Kick(0.55);
+        }
     }
 
     private void StepStateBehavior(
@@ -1170,6 +1189,10 @@ public sealed class PetStateMachine : IPetMotionHost
             : StateToClipKey(newState);
         _animation.SetClip(_manifest, clipKey, "idle", forceRestart);
 
+        if (newState == PetState.Surprised) _squashSpring.Kick(2.4);
+        else if (newState == PetState.Happy) _squashSpring.Kick(1.6);
+        else if (newState == PetState.Action) _squashSpring.Kick(1.8);
+
         double naturalDuration = _animation.CurrentClipNaturalDurationSeconds;
         _stateDuration = newState switch
         {
@@ -1386,6 +1409,7 @@ public sealed class PetStateMachine : IPetMotionHost
                 _angularVelRad = (hitRight ? -1.0 : 1.0) * Math.Clamp(impactSpeed / (155.0 * dpi), 3.0, 20.0) * (0.75 + (_random.NextDouble() * 0.5));
                 FacingRight = _vx > 0;
                 _bounceCountThisFall++;
+                _squashSpring.Kick(-1.5);
                 TryTriggerImpactReaction(impactSpeed, dpi);
             }
             else
@@ -1416,6 +1440,7 @@ public sealed class PetStateMachine : IPetMotionHost
                 _vx += (_random.NextDouble() - 0.5) * Math.Min(480.0 * dpi, impactVy * 0.45);
                 _angularVelRad += (_random.NextDouble() - 0.5) * 9.0;
                 _bounceCountThisFall++;
+                _squashSpring.Kick(-1.9);
                 TryTriggerImpactReaction(impactVy, dpi);
             }
             else
@@ -1442,6 +1467,7 @@ public sealed class PetStateMachine : IPetMotionHost
                     ? (Math.Abs(_vx) > 120.0 * dpi ? (_vx / (140.0 * dpi)) : (_random.NextDouble() < 0.5 ? -4.5 : 4.5))
                     : 0;
                 _bounceCountThisFall++;
+                _squashSpring.Kick(-Math.Clamp(impactVy / (380.0 * dpi), 1.5, 3.6));
                 TryTriggerImpactReaction(impactVy, dpi);
             }
             else if (!leapOrCatch && _settings.EnableThrowBounce && Math.Abs(_vx) > 120.0 * dpi)
@@ -1539,6 +1565,7 @@ public sealed class PetStateMachine : IPetMotionHost
     private void FinishLanding(WindowPlatformInfo? windowInfo = null)
     {
         bool hardImpact = _bounceCountThisFall >= 2;
+        _squashSpring.Kick(-Math.Clamp(1.3 + (_bounceCountThisFall * 0.4), 1.3, 3.0));
         _vx = 0;
         _vy = 0;
         _rotationRad = 0;

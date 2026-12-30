@@ -155,10 +155,76 @@ public sealed partial class AdversarialPlatformTests
 
             using SpriteFrameCache cache = new();
             cache.Rebuild(new CharacterPackDescriptor(manifest, tempDir, null), 1.0, 1.0);
-            Assert.False(cache.TryGetFrame("sheet.png", 0, 0, out _));
+            Assert.False(cache.TryGetTrimmedFrame("sheet.png", 0, 0, out _));
 
             cache.Dispose();
             Assert.Throws<ObjectDisposedException>(() => cache.Rebuild(new CharacterPackDescriptor(manifest, tempDir, null), 1.0, 1.0));
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public unsafe void SpriteFrameCache_TrimsTransparentBorders_AndBlitsFlippedAndSquashedCorrectly()
+    {
+        string tempDir = CreateTempDir();
+        try
+        {
+            string sheetPath = Path.Combine(tempDir, "sheet.png");
+            using (System.Drawing.Bitmap bmp = new(64, 64, System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+            {
+                using (System.Drawing.Graphics g = System.Drawing.Graphics.FromImage(bmp))
+                {
+                    g.Clear(System.Drawing.Color.Transparent);
+                    using System.Drawing.SolidBrush brush = new(System.Drawing.Color.FromArgb(255, 20, 180, 240));
+                    g.FillRectangle(brush, 8, 12, 16, 20);
+                }
+                bmp.Save(sheetPath, System.Drawing.Imaging.ImageFormat.Png);
+            }
+
+            CharacterManifest manifest = new()
+            {
+                Id = "trim-test",
+                Name = "Trim",
+                FrameWidth = 64,
+                FrameHeight = 64,
+                Animations = new(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["idle"] = new() { Sheet = "sheet.png", Row = 0, ColStart = 0, Frames = 1 }
+                }
+            };
+
+            using SpriteFrameCache cache = new();
+            cache.Rebuild(new CharacterPackDescriptor(manifest, tempDir, null), 1.0, 1.0);
+            Assert.True(cache.TryGetTrimmedFrame("sheet.png", 0, 0, out TrimmedSpriteFrame frame));
+            Assert.True(frame.Width < 64 && frame.Height < 64);
+            Assert.True(cache.EstimatedMemoryBytes < cache.UncompressedFullFrameBytes);
+            Assert.True(cache.MemorySavedPercent > 50.0);
+
+            using PersistentDibSurface surface = new();
+            surface.EnsureSize(frame.CanvasWidth, frame.CanvasHeight);
+
+            // Unflipped fast path places opaque pixel inside original x range [8..23]
+            surface.BlitTrimmedFrame(in frame, flipHorizontal: false);
+            byte* ptr = (byte*)surface.BitsPointer;
+            int leftAlpha = ptr[(((20 * 64) + 14) * 4) + 3];
+            int rightAlpha = ptr[(((20 * 64) + 50) * 4) + 3];
+            Assert.True(leftAlpha > 200);
+            Assert.Equal(0, rightAlpha);
+
+            // Flipped fast path mirrors opaque pixel to x range [40..55]
+            surface.BlitTrimmedFrame(in frame, flipHorizontal: true);
+            leftAlpha = ptr[(((20 * 64) + 14) * 4) + 3];
+            rightAlpha = ptr[(((20 * 64) + 50) * 4) + 3];
+            Assert.Equal(0, leftAlpha);
+            Assert.True(rightAlpha > 200);
+
+            // Squashed + stretched transform with NaN rotation still renders cleanly without throwing
+            surface.BlitTrimmedFrame(in frame, flipHorizontal: false, rotationRadians: double.NaN, smoothSampling: true, scaleX: 1.12, scaleY: 0.85, anchorX: 0.5, anchorY: 0.9);
+            int midAlpha = ptr[(((24 * 64) + 18) * 4) + 3];
+            Assert.True(midAlpha > 0);
         }
         finally
         {

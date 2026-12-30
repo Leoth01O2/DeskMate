@@ -7,18 +7,42 @@ using DeskMate.Core.Validation;
 namespace DeskMate.Platform.Windows.Rendering;
 
 /// <summary>
-/// Pre-scaled 32bpp premultiplied BGRA sprite frames ready for zero-allocation blit into a Win32 DIBSection.
+/// Tightly cropped 32bpp premultiplied BGRA sprite frame storing only the non-transparent bounding box.
+/// </summary>
+public readonly record struct TrimmedSpriteFrame(
+    byte[] Pixels,
+    int OffsetX,
+    int OffsetY,
+    int Width,
+    int Height,
+    int CanvasWidth,
+    int CanvasHeight);
+
+/// <summary>
+/// Pre-scaled and tight-trimmed 32bpp premultiplied BGRA sprite frames ready for zero-allocation blit into a Win32 DIBSection.
+/// Trimming fully transparent borders typically cuts resident frame-cache RAM by 50-75%.
 /// </summary>
 public sealed class SpriteFrameCache : IDisposable
 {
-    private readonly Dictionary<FrameCacheKey, byte[]> _frames = [];
+    private readonly Dictionary<FrameCacheKey, TrimmedSpriteFrame> _frames = [];
     private bool _disposed;
 
-    /// <summary>Target physical pixel width of every scaled frame.</summary>
+    /// <summary>Target physical pixel width of the full frame canvas.</summary>
     public int ScaledWidth { get; private set; } = 1;
 
-    /// <summary>Target physical pixel height of every scaled frame.</summary>
+    /// <summary>Target physical pixel height of the full frame canvas.</summary>
     public int ScaledHeight { get; private set; } = 1;
+
+    /// <summary>Total bytes held by trimmed frame pixel buffers in this cache.</summary>
+    public long EstimatedMemoryBytes { get; private set; }
+
+    /// <summary>Total bytes the same frames would have occupied without transparent-border trimming.</summary>
+    public long UncompressedFullFrameBytes { get; private set; }
+
+    /// <summary>Percentage of sprite RAM saved via transparent-border trimming [0..100].</summary>
+    public double MemorySavedPercent => UncompressedFullFrameBytes > 0
+        ? Math.Clamp((1.0 - ((double)EstimatedMemoryBytes / UncompressedFullFrameBytes)) * 100.0, 0.0, 100.0)
+        : 0.0;
 
     /// <summary>Probes image dimensions safely without loading full bitmap data unnecessarily.</summary>
     public static (int Width, int Height)? ProbeImageDimensions(string fullPath)
@@ -41,7 +65,7 @@ public sealed class SpriteFrameCache : IDisposable
     }
 
     /// <summary>
-    /// Decodes and pre-scales all clips of <paramref name="pack"/> for the current scale and DPI.
+    /// Decodes, pre-scales, and tightly trims all clips of <paramref name="pack"/> for the current scale and DPI.
     /// </summary>
     public void Rebuild(CharacterPackDescriptor pack, double userScale, double dpiScale)
     {
@@ -49,6 +73,8 @@ public sealed class SpriteFrameCache : IDisposable
         ArgumentNullException.ThrowIfNull(pack);
 
         _frames.Clear();
+        EstimatedMemoryBytes = 0;
+        UncompressedFullFrameBytes = 0;
 
         CharacterManifest manifest = pack.Manifest;
         int targetW = Math.Max(16, (int)Math.Round(manifest.FrameWidth * userScale * dpiScale));
@@ -117,7 +143,7 @@ public sealed class SpriteFrameCache : IDisposable
                         continue;
                     }
 
-                    byte[] pbgra = ExtractScaledPremultipliedFrame(
+                    TrimmedSpriteFrame trimmed = ExtractScaledTrimmedFrame(
                         sheetBitmap,
                         srcX,
                         srcY,
@@ -128,7 +154,9 @@ public sealed class SpriteFrameCache : IDisposable
                         interp,
                         pixelOffset);
 
-                    _frames[key] = pbgra;
+                    _frames[key] = trimmed;
+                    EstimatedMemoryBytes += trimmed.Pixels.Length;
+                    UncompressedFullFrameBytes += (long)targetW * targetH * 4;
                 }
             }
         }
@@ -141,9 +169,9 @@ public sealed class SpriteFrameCache : IDisposable
         }
     }
 
-    /// <summary>Gets the pre-scaled PBGRA buffer for the specified sheet coordinate.</summary>
-    public bool TryGetFrame(string sheetRelativePath, int row, int column, out byte[] pbgraBuffer) =>
-        _frames.TryGetValue(new FrameCacheKey(sheetRelativePath, row, column), out pbgraBuffer!);
+    /// <summary>Gets the pre-scaled tight-trimmed PBGRA frame for the specified sheet coordinate.</summary>
+    public bool TryGetTrimmedFrame(string sheetRelativePath, int row, int column, out TrimmedSpriteFrame frame) =>
+        _frames.TryGetValue(new FrameCacheKey(sheetRelativePath, row, column), out frame);
 
     /// <summary>Builds a small WPF/PNG preview bytes array for the first idle frame, if needed.</summary>
     public static byte[]? TryExtractPreviewPng(CharacterPackDescriptor pack)
@@ -187,7 +215,7 @@ public sealed class SpriteFrameCache : IDisposable
         return ms.ToArray();
     }
 
-    private static unsafe byte[] ExtractScaledPremultipliedFrame(
+    private static unsafe TrimmedSpriteFrame ExtractScaledTrimmedFrame(
         Bitmap sourceSheet,
         int srcX,
         int srcY,
@@ -215,29 +243,57 @@ public sealed class SpriteFrameCache : IDisposable
                 GraphicsUnit.Pixel);
         }
 
-        byte[] output = new byte[dstW * dstH * 4];
         BitmapData data = scaled.LockBits(
             new Rectangle(0, 0, dstW, dstH),
             ImageLockMode.ReadOnly,
             PixelFormat.Format32bppPArgb);
         try
         {
-            int rowBytes = dstW * 4;
+            int minX = dstW;
+            int minY = dstH;
+            int maxX = -1;
+            int maxY = -1;
+
             for (int y = 0; y < dstH; y++)
             {
-                byte* srcRow = (byte*)data.Scan0 + (y * data.Stride);
-                fixed (byte* dstPtr = &output[y * rowBytes])
+                uint* row = (uint*)((byte*)data.Scan0 + (y * data.Stride));
+                for (int x = 0; x < dstW; x++)
                 {
-                    Buffer.MemoryCopy(srcRow, dstPtr, rowBytes, rowBytes);
+                    if ((row[x] >> 24) != 0u)
+                    {
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
                 }
             }
+
+            if (maxX < minX || maxY < minY)
+            {
+                return new TrimmedSpriteFrame([], 0, 0, 0, 0, dstW, dstH);
+            }
+
+            int cropW = maxX - minX + 1;
+            int cropH = maxY - minY + 1;
+            int cropRowBytes = cropW * 4;
+            byte[] output = new byte[cropRowBytes * cropH];
+
+            for (int y = 0; y < cropH; y++)
+            {
+                byte* srcRow = (byte*)data.Scan0 + ((minY + y) * data.Stride) + (minX * 4);
+                fixed (byte* dstPtr = &output[y * cropRowBytes])
+                {
+                    Buffer.MemoryCopy(srcRow, dstPtr, cropRowBytes, cropRowBytes);
+                }
+            }
+
+            return new TrimmedSpriteFrame(output, minX, minY, cropW, cropH, dstW, dstH);
         }
         finally
         {
             scaled.UnlockBits(data);
         }
-
-        return output;
     }
 
     /// <inheritdoc />
@@ -249,6 +305,8 @@ public sealed class SpriteFrameCache : IDisposable
         }
 
         _frames.Clear();
+        EstimatedMemoryBytes = 0;
+        UncompressedFullFrameBytes = 0;
         _disposed = true;
     }
 

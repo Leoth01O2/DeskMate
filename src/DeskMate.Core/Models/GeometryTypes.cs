@@ -54,7 +54,9 @@ public readonly record struct PetPose(
     int FrameRow,
     int FrameColumn,
     string SheetPath,
-    double RotationRadians = 0.0);
+    double RotationRadians = 0.0,
+    double ScaleX = 1.0,
+    double ScaleY = 1.0);
 
 /// <summary>
 /// Visible top-level application window surface tracked for perching and Window Rider motion.

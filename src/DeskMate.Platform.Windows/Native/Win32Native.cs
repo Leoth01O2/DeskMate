@@ -39,8 +39,18 @@ internal static unsafe partial class Win32Native
     public const uint WM_LBUTTONUP = 0x0202;
     public const uint WM_LBUTTONDBLCLK = 0x0203;
     public const uint WM_RBUTTONUP = 0x0205;
+    public const uint WM_INPUT = 0x00FF;
     public const uint WM_MOUSELEAVE = 0x02A3;
     public const uint WM_DPICHANGED = 0x02E0;
+
+    public static readonly nint HWND_MESSAGE = new(-3);
+    public const uint RID_INPUT = 0x10000003;
+    public const uint RIDEV_INPUTSINK = 0x00000100;
+    public const uint RIDEV_REMOVE = 0x00000001;
+    public const uint RIM_TYPEMOUSE = 0;
+    public const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+    public const uint TOKEN_QUERY = 0x0008;
+    public const int TokenElevation = 20;
 
     public const int HTTRANSPARENT = -1;
     public const int HTCLIENT = 1;
@@ -166,6 +176,22 @@ internal static unsafe partial class Win32Native
         public uint dwFlags;
         public nint hwndTrack;
         public uint dwHoverTime;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct LASTINPUTINFO
+    {
+        public uint cbSize;
+        public uint dwTime;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RAWINPUTDEVICE
+    {
+        public ushort usUsagePage;
+        public ushort usUsage;
+        public uint dwFlags;
+        public nint hwndTarget;
     }
 
     public const uint TME_LEAVE = 0x00000002;
@@ -379,6 +405,45 @@ internal static unsafe partial class Win32Native
 
     [LibraryImport("winmm.dll")]
     public static partial uint timeEndPeriod(uint uPeriod);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetLastInputInfo(ref LASTINPUTINFO plii);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool RegisterRawInputDevices(
+        RAWINPUTDEVICE* pRawInputDevices,
+        uint uiNumDevices,
+        uint cbSize);
+
+    [LibraryImport("user32.dll")]
+    public static partial uint GetRawInputData(
+        nint hRawInput,
+        uint uiCommand,
+        byte* pData,
+        ref uint pcbSize,
+        uint cbSizeHeader);
+
+    [LibraryImport("kernel32.dll")]
+    public static partial nint OpenProcess(uint dwDesiredAccess, [MarshalAs(UnmanagedType.Bool)] bool bInheritHandle, uint dwProcessId);
+
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool CloseHandle(nint hObject);
+
+    [LibraryImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool OpenProcessToken(nint processHandle, uint desiredAccess, out nint tokenHandle);
+
+    [LibraryImport("advapi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool GetTokenInformation(
+        nint tokenHandle,
+        int tokenInformationClass,
+        out int tokenInformation,
+        int tokenInformationLength,
+        out int returnLength);
 
     public static uint CurrentGdiObjectCount() => GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
 }

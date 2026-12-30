@@ -306,6 +306,46 @@ public sealed class PackValidationAndSettingsTests
         Assert.False(rimuru.Manifest.Animations["surprised"].Loop);
     }
 
+    [Fact]
+    public void SpringSquashStretch_KicksOnClickAndSettlesBackToNeutral()
+    {
+        CharacterManifest manifest = new()
+        {
+            Id = "spring-test",
+            Name = "Spring",
+            FrameWidth = 128,
+            FrameHeight = 128,
+            Animations = new(StringComparer.OrdinalIgnoreCase)
+            {
+                ["idle"] = new() { Sheet = "sheet.png", Row = 0, ColStart = 0, Frames = 4, Fps = 8, Loop = true },
+                ["happy"] = new() { Sheet = "sheet.png", Row = 1, ColStart = 0, Frames = 4, Fps = 8, Loop = true }
+            }
+        };
+        MonitorDescriptor mon = new("DISPLAY1", new(0, 0, 1920, 1080), new(0, 0, 1920, 1040), 1.0, true);
+        AppSettings settings = new() { MovementMode = MovementMode.FreeRoam, EnableGravity = true };
+        PetStateMachine fsm = new(manifest, settings, mon, new SystemRandomSource());
+
+        Assert.Equal(1.0, fsm.CurrentPose.ScaleX, precision: 3);
+        Assert.Equal(1.0, fsm.CurrentPose.ScaleY, precision: 3);
+
+        fsm.HandleClick();
+        PetPose kicked = fsm.Step(0.03, mon);
+        Assert.True(fsm.IsSpringActive);
+        Assert.NotEqual(1.0, kicked.ScaleY);
+        Assert.InRange(kicked.ScaleY, 0.78, 1.22);
+        Assert.InRange(kicked.ScaleX, 0.85, 1.18);
+
+        for (int i = 0; i < 120; i++)
+        {
+            fsm.Step(0.016, mon);
+        }
+
+        PetPose settled = fsm.CurrentPose;
+        Assert.False(fsm.IsSpringActive);
+        Assert.Equal(1.0, settled.ScaleX, precision: 3);
+        Assert.Equal(1.0, settled.ScaleY, precision: 3);
+    }
+
     private static (int Width, int Height)? ReadPngDimensions(string path)
     {
         if (!File.Exists(path))

@@ -15,6 +15,8 @@ internal sealed class PetAgentInstance : IDisposable
     private int _lastRenderedY = int.MinValue;
     private bool _lastFlip;
     private int _lastRotationBucket;
+    private int _lastScaleXBucket = 100;
+    private int _lastScaleYBucket = 100;
     private double _lastOpacity = -1;
     private bool _disposed;
 
@@ -60,7 +62,8 @@ internal sealed class PetAgentInstance : IDisposable
     public bool IsBusyOrMoving =>
         Fsm.State is not (PetState.Idle or PetState.Sit or PetState.Sleep) ||
         RecentWindowRideBoostSec > 0 ||
-        Fsm.IsAudioVibing;
+        Fsm.IsAudioVibing ||
+        Fsm.IsSpringActive;
 
     public (int AnchorX, int AnchorTopY) ComputeBubbleAnchor()
     {
@@ -149,25 +152,29 @@ internal sealed class PetAgentInstance : IDisposable
         }
 
         PetPose pose = Fsm.CurrentPose;
-        if (!FrameCache.TryGetFrame(pose.SheetPath, pose.FrameRow, pose.FrameColumn, out byte[] frameBytes))
+        if (!FrameCache.TryGetTrimmedFrame(pose.SheetPath, pose.FrameRow, pose.FrameColumn, out TrimmedSpriteFrame frame))
         {
             return;
         }
 
-        int frameW = FrameCache.ScaledWidth;
-        int frameH = FrameCache.ScaledHeight;
+        int frameW = frame.CanvasWidth;
+        int frameH = frame.CanvasHeight;
         int left = (int)Math.Round(pose.BottomCenterX - (Pack.Manifest.Anchor.X * frameW));
         int top = (int)Math.Round(pose.BottomCenterY - (Pack.Manifest.Anchor.Y * frameH));
         bool flipX = !pose.FacingRight && Fsm.CurrentClipAllowsFlipX;
         int rotationBucket = Math.Abs(pose.RotationRadians) < 0.004
             ? 0
             : (int)Math.Round(pose.RotationRadians * 180.0 / Math.PI);
+        int scaleXBucket = (int)Math.Round(pose.ScaleX * 100.0);
+        int scaleYBucket = (int)Math.Round(pose.ScaleY * 100.0);
         string frameKey = $"{pose.SheetPath}:{pose.FrameRow}:{pose.FrameColumn}";
 
         bool samePixels = !force &&
             string.Equals(frameKey, _lastRenderedKey, StringComparison.Ordinal) &&
             flipX == _lastFlip &&
             rotationBucket == _lastRotationBucket &&
+            scaleXBucket == _lastScaleXBucket &&
+            scaleYBucket == _lastScaleYBucket &&
             Math.Abs(opacity - _lastOpacity) < 0.005;
 
         bool moved = left != _lastRenderedX || top != _lastRenderedY;
@@ -184,19 +191,23 @@ internal sealed class PetAgentInstance : IDisposable
         else
         {
             bool smoothSampling = Pack.Manifest.RenderHint != RenderHint.Pixel;
-            SpriteWindow.PresentFrame(
-                frameBytes,
-                frameW,
-                frameH,
+            SpriteWindow.PresentTrimmedFrame(
+                in frame,
                 left,
                 top,
                 flipX,
                 opacity,
                 pose.RotationRadians,
-                smoothSampling);
+                smoothSampling,
+                pose.ScaleX,
+                pose.ScaleY,
+                Pack.Manifest.Anchor.X,
+                Pack.Manifest.Anchor.Y);
             _lastRenderedKey = frameKey;
             _lastFlip = flipX;
             _lastRotationBucket = rotationBucket;
+            _lastScaleXBucket = scaleXBucket;
+            _lastScaleYBucket = scaleYBucket;
             _lastOpacity = opacity;
         }
 

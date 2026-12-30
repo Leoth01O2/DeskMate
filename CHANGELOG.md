@@ -2,6 +2,19 @@
 
 All notable changes to **DeskMate** are documented in this file.
 
+## [1.15.0] - 2026-12-30
+
+### Added
+- **Trimmed Sprite Frame Cache (`SpriteFrameCache` & `PersistentDibSurface`):**
+  - Automatically crops fully transparent borders around each scaled 32bpp premultiplied BGRA sprite frame (`TrimmedSpriteFrame`) and tracks `EstimatedMemoryBytes`, `UncompressedFullFrameBytes`, and `MemorySavedPercent`, cutting resident sprite-cache RAM while keeping exact anchor alignment, horizontal mirroring, rotation, and per-pixel alpha hit-testing.
+  - Logs per-character cache compression savings in `PetRuntimeHost` on rebuild.
+- **Volume-Preserving Spring Squash-and-Stretch (`SpringSquashTracker`):**
+  - Added a zero-allocation damped harmonic spring driving subtle volume-preserving `ScaleX` / `ScaleY` pops on click, double-click, petting, drag pickup, happy/surprised/action transitions, wall/ceiling/floor bounces, landing, and audio beats, settling cleanly to exact `(1.0, 1.0)` when idle.
+- **Hookless Typing Activity Detection (`TypingActivityMonitor`):**
+  - Added a passive `GetLastInputInfo` + mouse-only Raw Input (`WM_INPUT`, `usUsagePage=1, usUsage=2`) sink with elevated foreground-window filtering (never installs a keyboard hook and never reads keystrokes). Politely suspends autonomous cursor push/tug while you are actively typing.
+- **Tests:**
+  - Added `SpriteFrameCache_TrimsTransparentBorders_AndBlitsFlippedAndSquashedCorrectly` and `SpringSquashStretch_KicksOnClickAndSettlesBackToNeutral`.
+
 ## [1.14.3.ex2] - 2026-12-06
 
 ### Changed

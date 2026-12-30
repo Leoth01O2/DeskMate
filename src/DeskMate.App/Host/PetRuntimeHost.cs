@@ -50,6 +50,7 @@ public sealed class PetRuntimeHost : IDisposable
     private readonly BreakReminderService _breakReminder = new();
     private readonly FocusTimerService _focusTimer = new();
     private readonly WindowsAudioMeter _audioMeter = new();
+    private readonly TypingActivityMonitor _typingMonitor = new();
     private readonly PetSquadCoordinator _squadCoordinator;
     private readonly HighPrecisionTimerController _timerPrecision = new();
     private readonly CancellationTokenSource _cts = new();
@@ -1008,6 +1009,8 @@ public sealed class PetRuntimeHost : IDisposable
         }
 
         CursorSnapshot? cursorSnapshot = SampleSharedCursor(dt);
+        _typingMonitor.Sample(dt, suppressDetection: _cursorControlOwner is not null && _lastInjectedCursorPos is not null);
+        bool userTyping = _typingMonitor.IsUserTyping;
         double audioPeak = _settings.EnableAudioVibe ? _audioMeter.ReadPeakLevel() : 0.0;
 
         _fsmScratch.Clear();
@@ -1039,6 +1042,7 @@ public sealed class PetRuntimeHost : IDisposable
 
             bool allowCursorControl = _settings.EnableCursorControl &&
                 !_settings.ClickThrough &&
+                !userTyping &&
                 (ReferenceEquals(_cursorControlOwner, agent) || (_cursorControlOwner is null && _globalCursorControlCooldown <= 0));
 
             agent.Fsm.Step(dt, agent.ActiveMonitor, null, winInfos, attachedWindowState, cursorSnapshot, audioPeak, allowCursorControl);
@@ -1150,6 +1154,7 @@ public sealed class PetRuntimeHost : IDisposable
         if (!owner.Fsm.IsControllingCursor ||
             !_settings.EnableCursorControl ||
             _settings.ClickThrough ||
+            _typingMonitor.IsUserTyping ||
             owner.HiddenByFullscreen ||
             WindowsScreenService.IsAnyMouseButtonDown())
         {
@@ -1318,6 +1323,10 @@ public sealed class PetRuntimeHost : IDisposable
 
         SpriteFrameCache created = new();
         created.Rebuild(pack, _settings.Scale, monitor.DpiScale);
+        _logger.Info(
+            $"FrameCache '{pack.Manifest.Id}' @ scale={_settings.Scale:0.00} dpi={monitor.DpiScale:0.00}: " +
+            $"{created.EstimatedMemoryBytes / 1024.0 / 1024.0:0.00} MB trimmed vs " +
+            $"{created.UncompressedFullFrameBytes / 1024.0 / 1024.0:0.00} MB full (-{created.MemorySavedPercent:0.0}%).");
         _frameCachePool[key] = created;
         return created;
     }
@@ -1416,6 +1425,7 @@ public sealed class PetRuntimeHost : IDisposable
         _agents.Clear();
 
         ClearFrameCachePool();
+        _typingMonitor.Dispose();
         _audioMeter.Dispose();
         _envMonitor.Dispose();
     }

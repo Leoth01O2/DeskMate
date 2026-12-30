@@ -238,6 +238,57 @@ public sealed unsafe class LayeredSpriteWindow : IDisposable
             Win32Native.ULW_ALPHA);
     }
 
+    /// <summary>
+    /// Updates window position and tight-trimmed alpha frame with optional spring squash/stretch atomically via UpdateLayeredWindow.
+    /// </summary>
+    public void PresentTrimmedFrame(
+        in TrimmedSpriteFrame frame,
+        int screenLeft,
+        int screenTop,
+        bool flipHorizontal,
+        double opacity,
+        double rotationRadians = 0.0,
+        bool smoothSampling = true,
+        double scaleX = 1.0,
+        double scaleY = 1.0,
+        double anchorX = 0.5,
+        double anchorY = 0.92)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_hwnd == nint.Zero || !_isVisible)
+        {
+            return;
+        }
+
+        _surface.EnsureSize(frame.CanvasWidth, frame.CanvasHeight);
+        _surface.BlitTrimmedFrame(in frame, flipHorizontal, rotationRadians, smoothSampling, scaleX, scaleY, anchorX, anchorY);
+
+        _windowLeft = screenLeft;
+        _windowTop = screenTop;
+
+        Win32Native.POINT ptDst = new() { X = screenLeft, Y = screenTop };
+        Win32Native.SIZE sz = new() { Width = frame.CanvasWidth, Height = frame.CanvasHeight };
+        Win32Native.POINT ptSrc = new() { X = 0, Y = 0 };
+        Win32Native.BLENDFUNCTION blend = new()
+        {
+            BlendOp = Win32Native.AC_SRC_OVER,
+            BlendFlags = 0,
+            SourceConstantAlpha = (byte)Math.Clamp((int)Math.Round(opacity * 255.0), 1, 255),
+            AlphaFormat = Win32Native.AC_SRC_ALPHA
+        };
+
+        Win32Native.UpdateLayeredWindow(
+            _hwnd,
+            _surface.ScreenDc,
+            ref ptDst,
+            ref sz,
+            _surface.MemoryDc,
+            ref ptSrc,
+            0,
+            ref blend,
+            Win32Native.ULW_ALPHA);
+    }
+
     private nint HandleMessage(nint hWnd, uint msg, nint wParam, nint lParam)
     {
         switch (msg)
